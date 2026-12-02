@@ -568,3 +568,17 @@ MIT. See [`LICENSE`](LICENSE).
 ---
 
 *Part of my research on biophotonics and machine learning — [biophotonics-ai.de](https://biophotonics-ai.de)*
+
+## V1 research progress
+
+The computational benchmark has advanced beyond the
+initial alpha software release. Completed research includes
+multi-model retrieval benchmarking, acquisition and
+biochemical domain-shift evaluation, independent-generator
+transfer and statistical failure analysis.
+
+The repository is undergoing staged integration of the
+frozen research implementations and scientific evidence.
+
+See [V1 Research Status](docs/V1_RESEARCH_STATUS.md)
+for the current scope, limitations and release status.

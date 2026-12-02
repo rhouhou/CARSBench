@@ -1,0 +1,30 @@
+{
+  "vector8": {
+    "upstream": "https://github.com/villawang/VECTOR-CARS.git",
+    "matching_commit": "420c1a0ff38076d04d74a43d6c9fc63021a8a10a",
+    "historical_source_sha256": "8973093a87b17e26a084b5e48e5dfbcd05f52e14a11ddc657be48456cbbc41fa",
+    "license_sha256": "9b664725cf0f876e428de67171323232f360baeed470d890ff89334de6e1768d",
+    "architecture": "CAE_4",
+    "kernel_size": 8,
+    "spectral_points": 1024,
+    "skip_connections": true,
+    "output_activation": "Identity",
+    "expected_parameters": 2756352
+  },
+  "prcars": {
+    "upstream": "https://github.com/rhouhou/prCARS.git",
+    "historical_commit": "1c2a7cee8d2f445a5de3fc55e48c08050e114b52",
+    "source_hashes": {
+      "kk.py": "69755870bcce2bd4e412452af4d3f0f275fc9fadd8b34416e41047e4c4995643",
+      "mem.py": "2cf8b957eef5b6e733fb51face4c7b18249c8ff37d6c1e77f844a2d8d54da853"
+    },
+    "source_verified_this_run": true,
+    "vendored": false
+  },
+  "diagnostic_scope": {
+    "source_validation_spectra": 3,
+    "complete": true,
+    "ood_data_used": false,
+    "historical_checkpoint_replay": false
+  }
+}

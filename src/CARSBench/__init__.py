@@ -16,7 +16,7 @@ Main capabilities
 Typical usage
 -------------
 
->>> import carsbench as cb
+>>> import CARSBench as cb
 >>> batch = cb.generate_dataset(100)
 >>> cb.plot_sample(batch.samples[0])
 """

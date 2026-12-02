@@ -6,26 +6,7 @@ from typing import Any, Mapping
 from .defaults import get_base_defaults
 
 
-def merge_nested_dicts(
-    base: Mapping[str, Any],
-    updates: Mapping[str, Any],
-) -> dict[str, Any]:
-    """
-    Recursively merge two nested dictionaries.
-    """
-    result = copy.deepcopy(dict(base))
-
-    for key, value in updates.items():
-        if (
-            key in result
-            and isinstance(result[key], Mapping)
-            and isinstance(value, Mapping)
-        ):
-            result[key] = merge_nested_dicts(result[key], value)
-        else:
-            result[key] = copy.deepcopy(value)
-
-    return result
+from CARSBench.utils.mappings import merge_nested_dicts
 
 
 def resolve_config(

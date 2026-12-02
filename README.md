@@ -582,3 +582,26 @@ frozen research implementations and scientific evidence.
 
 See [V1 Research Status](docs/V1_RESEARCH_STATUS.md)
 for the current scope, limitations and release status.
+
+## Installation profiles and repository guide
+
+Install the core package:
+
+```bash
+pip install -e .
+```
+
+For neural network functionality:
+
+```bash
+pip install -e ".[ml]"
+```
+
+For development and regression testing:
+
+```bash
+pip install -e ".[dev,analysis]"
+```
+
+See the [repository architecture guide](docs/REPOSITORY_GUIDE.md)
+for library responsibilities and the research script index.

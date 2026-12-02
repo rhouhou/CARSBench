@@ -1,0 +1,261 @@
+from pathlib import Path
+import argparse, hashlib, importlib.util, json, os
+import numpy as np
+import torch
+
+INPUT_MEAN = 1.0061562899788334
+INPUT_STD = 0.1560744426471149
+TARGET_STD = 0.04925907297029841
+
+def root_dir():
+    return next(p for p in Path(__file__).resolve().parents if (p / 'source_recovery/cnn1d.py').is_file())
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for part in iter(lambda: f.read(1024*1024), b''):
+            h.update(part)
+    return h.hexdigest()
+
+def atomic_torch(obj, path):
+    tmp = path.with_suffix('.temporary')
+    try:
+        torch.save(obj, tmp)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+def atomic_json(obj, path):
+    tmp = path.with_suffix('.temporary')
+    try:
+        tmp.write_text(json.dumps(obj, indent=2), encoding='utf-8')
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+def source_path(root, model_type):
+    return (root / 'source_recovery/cnn1d.py' if model_type == 'cnn'
+            else root / 'benchmark_results/v1/multimodel_benchmark/training_interface_v1/bilstm1d.py')
+
+def build_model(root, model_type):
+    p = source_path(root, model_type)
+    assert p.is_file(), p
+    spec = importlib.util.spec_from_file_location('carsbench_compare_' + model_type, p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return (mod.CARSBenchCNN1D() if model_type == 'cnn'
+            else mod.CARSBenchBiLSTM(hidden_size=32, num_layers=2))
+
+def archive_paths(root, split):
+    d = root / f'carsbench_v1_official/chemistry/{split}/H_biochemical_source/batches'
+    paths = sorted(d.glob('batch_*.npz'))
+    assert len(paths) == (100 if split == 'source_train' else 10), (split, len(paths))
+    return paths
+
+def load_xy(path):
+    with np.load(path, allow_pickle=False) as z:
+        x = np.asarray(z['spectrum'], dtype=np.float32)
+        y = np.asarray(z['raman_target'], dtype=np.float32)
+    assert x.shape == y.shape and x.ndim == 2 and x.shape[1] == 1024
+    assert np.isfinite(x).all() and np.isfinite(y).all()
+    x = (x - np.float32(INPUT_MEAN)) / np.float32(INPUT_STD)
+    y = y / np.float32(TARGET_STD)
+    return x, y
+
+def train_step(model, optimizer, xb, yb):
+    model.train()
+    optimizer.zero_grad(set_to_none=True)
+    prediction = model(xb)
+    assert prediction.shape == yb.shape
+    loss = ((prediction - yb)**2).mean()
+    assert bool(torch.isfinite(loss).item())
+    loss.backward()
+    optimizer.step()
+    return float(loss.detach().item())
+
+def save_state(path, model, optimizer, progress, protocol, listing_hash, device):
+    atomic_torch({
+        'schema': 1,
+        'model_state_dict': model.state_dict(),
+        'optimizer_state_dict': optimizer.state_dict(),
+        'progress': progress,
+        'protocol': protocol,
+        'listing_hash': listing_hash,
+        'device_type': device.type,
+        'rng_cpu': torch.get_rng_state(),
+        'rng_cuda': torch.cuda.get_rng_state_all() if device.type == 'cuda' else [],
+    }, path)
+
+def run_smoke(root, model_type, output):
+    torch.set_num_threads(1)
+    torch.manual_seed(20261124)
+    x, y = load_xy(archive_paths(root, 'source_train')[0])
+    x = torch.from_numpy(x[:4, None, :].copy())
+    y = torch.from_numpy(y[:4, None, :].copy())
+    model = build_model(root, model_type)
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
+    l1 = train_step(model, opt, x[:2], y[:2])
+    smoke_path = output / f'{model_type}_smoke_restart.pt'
+    save_state(smoke_path, model, opt, {'step': 1}, {'smoke': True}, 'smoke', torch.device('cpu'))
+    expected_loss = train_step(model, opt, x[2:], y[2:])
+    expected_weights = {k:v.detach().clone() for k,v in model.state_dict().items()}
+
+    resumed = build_model(root, model_type)
+    resumed_opt = torch.optim.AdamW(resumed.parameters(), lr=1e-3, weight_decay=1e-4)
+    checkpoint = torch.load(smoke_path, map_location='cpu', weights_only=True)
+    assert checkpoint['progress']['step'] == 1
+    resumed.load_state_dict(checkpoint['model_state_dict'], strict=True)
+    resumed_opt.load_state_dict(checkpoint['optimizer_state_dict'])
+    torch.set_rng_state(checkpoint['rng_cpu'])
+    actual_loss = train_step(resumed, resumed_opt, x[2:], y[2:])
+    max_diff = max(float((v-expected_weights[k]).abs().max()) for k,v in resumed.state_dict().items())
+    assert abs(actual_loss-expected_loss) < 1e-7
+    assert max_diff < 1e-7, max_diff
+    smoke_path.unlink()
+    result = {
+        'model_type': model_type, 'status': 'PASS', 'device': 'cpu',
+        'parameters': sum(p.numel() for p in model.parameters()),
+        'first_loss': l1, 'resumed_step_loss': actual_loss,
+        'max_parameter_difference_after_resume': max_diff,
+        'full_training_started': False, 'test_data_read': False,
+        'frozen_cnn_modified': False
+    }
+    report = output / f'{model_type}_smoke_report.json'
+    if report.exists():
+        previous = json.loads(report.read_text())
+        assert previous == result, 'Prior report differs'
+    else:
+        report.write_text(json.dumps(result, indent=2))
+    print('SMOKE:', model_type, 'PASS')
+    print('Model parameters:', result['parameters'])
+    print('Resume second-step max parameter difference:', max_diff)
+    print('Full training started: NO')
+    print('Report:', report)
+
+def run_training(root, model_type, seed, device_name, epochs, batch_size):
+    device = torch.device(device_name)
+    if device.type == 'cuda':
+        assert torch.cuda.is_available(), 'No CUDA GPU is allocated'
+    train_files = archive_paths(root, 'source_train')
+    val_files = archive_paths(root, 'source_validation')
+    manifest = [
+        {'split': split, 'file': p.name, 'bytes': p.stat().st_size}
+        for split, files in [('train', train_files), ('val', val_files)]
+        for p in files
+    ]
+    listing_hash = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+    protocol = {
+        'model': model_type, 'seed': seed, 'epochs': epochs,
+        'batch_size': batch_size, 'optimizer': 'AdamW',
+        'lr': 1e-3, 'weight_decay': 1e-4,
+        'loss': 'normalized_spectrum_MSE',
+        'model_source_sha256': sha256(source_path(root, model_type)),
+        'input_mean': INPUT_MEAN, 'input_std': INPUT_STD,
+        'target_std': TARGET_STD,
+    }
+    run_dir = root / 'benchmark_results/v1/multimodel_benchmark/training_runs' / f'{model_type}_seed{seed}_v1'
+    run_dir.mkdir(parents=True, exist_ok=True)
+    latest_path = run_dir / 'latest.pt'
+    best_path = run_dir / 'best_model.pt'
+    protocol_path = run_dir / 'protocol.json'
+    if protocol_path.exists():
+        assert json.loads(protocol_path.read_text()) == {'protocol':protocol, 'source_listing_hash':listing_hash}
+    else:
+        atomic_json({'protocol':protocol,'source_listing_hash':listing_hash}, protocol_path)
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+    model = build_model(root, model_type).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
+    progress = {
+        'epoch': 0, 'next_train_file_pos': 0,
+        'train_loss_sum': 0.0, 'train_samples': 0,
+        'global_steps': 0, 'best_val_loss': float('inf'),
+        'best_epoch': -1, 'history': []
+    }
+    if latest_path.is_file():
+        ckpt = torch.load(latest_path, map_location='cpu', weights_only=True)
+        assert ckpt['schema'] == 1 and ckpt['protocol'] == protocol
+        assert ckpt['listing_hash'] == listing_hash
+        assert ckpt['device_type'] == device.type, 'Cannot exactly resume on another device type'
+        model.load_state_dict(ckpt['model_state_dict'], strict=True)
+        optimizer.load_state_dict(ckpt['optimizer_state_dict'])
+        progress = ckpt['progress']
+        torch.set_rng_state(ckpt['rng_cpu'])
+        if device.type == 'cuda':
+            torch.cuda.set_rng_state_all(ckpt['rng_cuda'])
+        print('RESUMED from epoch', progress['epoch'] + 1, 'file position', progress['next_train_file_pos'])
+    else:
+        print('NEW controlled training run')
+    for epoch in range(progress['epoch'], epochs):
+        file_order = np.random.default_rng(seed + epoch*1009).permutation(len(train_files))
+        start_file_pos = progress['next_train_file_pos']
+        for pos in range(start_file_pos, len(train_files)):
+            fidx = int(file_order[pos])
+            x, y = load_xy(train_files[fidx])
+            row_order = np.random.default_rng(seed*1000003 + epoch*10007 + fidx).permutation(len(x))
+            for start in range(0, len(row_order), batch_size):
+                rows = row_order[start:start + batch_size]
+                bx = torch.from_numpy(x[rows, None, :].copy()).to(device)
+                by = torch.from_numpy(y[rows, None, :].copy()).to(device)
+                loss = train_step(model, optimizer, bx, by)
+                progress['train_loss_sum'] += loss*len(rows)
+                progress['train_samples'] += len(rows)
+                progress['global_steps'] += 1
+            del x, y
+            progress['epoch'] = epoch
+            progress['next_train_file_pos'] = pos + 1
+            save_state(latest_path, model, optimizer, progress, protocol, listing_hash, device)
+            if (pos+1) % 10 == 0:
+                print(f'epoch {epoch+1}/{epochs}, training files {pos+1}/{len(train_files)}')
+        model.eval()
+        val_loss_sum, val_count = 0.0, 0
+        with torch.inference_mode():
+            for path in val_files:
+                x, y = load_xy(path)
+                for start in range(0, len(x), batch_size):
+                    bx = torch.from_numpy(x[start:start+batch_size, None, :].copy()).to(device)
+                    by = torch.from_numpy(y[start:start+batch_size, None, :].copy()).to(device)
+                    out = model(bx)
+                    n = bx.shape[0]
+                    val_loss_sum += float(((out-by)**2).mean().item())*n
+                    val_count += n
+                del x, y
+        val_loss = val_loss_sum/val_count
+        train_loss = progress['train_loss_sum']/progress['train_samples']
+        if val_loss < progress['best_val_loss']:
+            progress['best_val_loss'] = val_loss
+            progress['best_epoch'] = epoch+1
+            atomic_torch({'model_state_dict': model.state_dict(),
+                          'protocol':protocol, 'epoch': epoch+1,
+                          'source_listing_hash': listing_hash,
+                          'validation_loss': val_loss}, best_path)
+        progress['history'].append({'epoch':epoch+1, 'train_loss':train_loss, 'val_loss':val_loss})
+        progress['epoch'] = epoch+1
+        progress['next_train_file_pos'] = 0
+        progress['train_loss_sum'] = 0.0
+        progress['train_samples'] = 0
+        save_state(latest_path, model, optimizer, progress, protocol, listing_hash, device)
+        atomic_json(progress['history'], run_dir / 'history.json')
+        print(f'epoch {epoch+1}/{epochs}: train={train_loss:.6g}, val={val_loss:.6g}; best epoch={progress["best_epoch"]}')
+    print('Completed. Best validation normalized MSE:', progress['best_val_loss'])
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--mode', choices=['smoke','train'], default='smoke')
+    parser.add_argument('--model', choices=['bilstm','cnn'], default='bilstm')
+    parser.add_argument('--seed', type=int, default=11)
+    parser.add_argument('--device', choices=['cpu','cuda'], default='cpu')
+    parser.add_argument('--epochs', type=int, default=20)
+    parser.add_argument('--batch-size', type=int, default=64)
+    a = parser.parse_args()
+    root = root_dir()
+    if a.mode == 'smoke':
+        output = Path(__file__).resolve().parent
+        run_smoke(root, a.model, output)
+    else:
+        assert a.epochs > 0 and a.batch_size > 0
+        run_training(root, a.model, a.seed, a.device, a.epochs, a.batch_size)

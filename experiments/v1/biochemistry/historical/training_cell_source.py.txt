@@ -1,0 +1,650 @@
+
+# VECTOR8_THREE_SEED_TRAINING_V1
+# CARSBench V1: controlled VECTOR-8 training
+# First execution: seed 11 only.
+# Later: set SEEDS = (22, 33) after reviewing seed 11.
+
+from pathlib import Path
+from datetime import datetime, timezone
+import importlib.util
+import hashlib
+import json
+import os
+import random
+import shutil
+import tempfile
+import time
+
+import numpy as np
+import pandas as pd
+import torch
+from torch import nn
+
+# ============================================================
+# 1. Configuration
+# ============================================================
+
+ROOT = Path("/content/drive/MyDrive/CARSBench_V1")
+BASE = ROOT / "benchmark_results/v1/multimodel_benchmark"
+
+MODEL_SOURCE = Path(
+    "/content/vector_cars_official/Training_VECTOR/models/CAE.py"
+)
+
+TRAIN_DIR = (
+    ROOT / "carsbench_v1_official/chemistry"
+    / "source_train/H_biochemical_source/batches"
+)
+
+VAL_DIR = (
+    ROOT / "carsbench_v1_official/chemistry"
+    / "source_validation/H_biochemical_source/batches"
+)
+
+RUN_ROOT = BASE / "vector8_training_v1"
+
+SEEDS = (11,)
+EPOCHS = 20
+BATCH_SIZE = 64
+LEARNING_RATE = 0.001
+WEIGHT_DECAY = 0.0001
+
+INPUT_MEAN = 1.0061562899788334
+INPUT_STD = 0.1560744426471149
+TARGET_STD = 0.04925907297029841
+
+SOURCE_COMMIT = (
+    "420c1a0ff38076d04d74a43d6c9fc63021a8a10a"
+)
+
+SOURCE_SHA256 = (
+    "8973093a87b17e26a084b5e48e5dfbcd05f52"
+    "e14a11ddc657be48456cbbc41fa"
+)
+
+device = torch.device(
+    "cuda" if torch.cuda.is_available() else "cpu"
+)
+
+assert device.type == "cuda", (
+    "Enable a GPU runtime before training."
+)
+
+assert MODEL_SOURCE.is_file()
+assert TRAIN_DIR.is_dir()
+assert VAL_DIR.is_dir()
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(
+            lambda: f.read(1024 * 1024), b""
+        ):
+            h.update(block)
+    return h.hexdigest()
+
+assert sha256(MODEL_SOURCE) == SOURCE_SHA256
+
+train_files = sorted(TRAIN_DIR.glob("batch_*.npz"))
+val_files = sorted(VAL_DIR.glob("batch_*.npz"))
+
+assert len(train_files) == 100, len(train_files)
+assert len(val_files) == 10, len(val_files)
+
+assert set(train_files).isdisjoint(set(val_files))
+
+config = {
+    "experiment": "VECTOR8_CARSBench_v1",
+    "architecture": "official_CAE_4",
+    "network_depth": 8,
+    "kernel_size": 8,
+    "skip_connections": True,
+    "output_activation": "Identity",
+    "source_commit": SOURCE_COMMIT,
+    "source_sha256": SOURCE_SHA256,
+    "epochs": EPOCHS,
+    "batch_size": BATCH_SIZE,
+    "learning_rate": LEARNING_RATE,
+    "weight_decay": WEIGHT_DECAY,
+    "optimizer": "AdamW",
+    "loss": "normalized_target_MSE",
+    "checkpoint_selection": "lowest_source_validation_MSE",
+    "input_mean": INPUT_MEAN,
+    "input_std": INPUT_STD,
+    "target_std": TARGET_STD,
+    "train_files": [
+        str(p.relative_to(ROOT)) for p in train_files
+    ],
+    "validation_files": [
+        str(p.relative_to(ROOT)) for p in val_files
+    ],
+    "training_order": (
+        "epoch-seeded file shuffle and within-file "
+        "sample shuffle"
+    ),
+    "validation_note": (
+        "Validation set is used for checkpoint selection; "
+        "not an independent test set."
+    )
+}
+
+config_text = json.dumps(
+    config, sort_keys=True, indent=2
+)
+config_hash = hashlib.sha256(
+    config_text.encode("utf-8")
+).hexdigest()
+
+# ============================================================
+# 2. Atomic saving utilities
+# ============================================================
+
+def atomic_torch_save(data, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    fd, temp_path = tempfile.mkstemp(
+        prefix=".tmp_",
+        suffix=".pt",
+        dir=str(path.parent)
+    )
+    os.close(fd)
+
+    try:
+        torch.save(data, temp_path)
+        os.replace(temp_path, path)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+def atomic_text_save(text, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    fd, temp_path = tempfile.mkstemp(
+        prefix=".tmp_",
+        suffix=".txt",
+        dir=str(path.parent)
+    )
+
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(temp_path, path)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+# ============================================================
+# 3. Import original VECTOR architecture
+# ============================================================
+
+spec = importlib.util.spec_from_file_location(
+    "vector8_training_model",
+    MODEL_SOURCE
+)
+
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+def create_model():
+    model = module.CAE_4(
+        data_len=1024,
+        kernel_size=8,
+        is_skip=True
+    )
+
+    # Only architectural output adaptation.
+    model.sigmoid = nn.Identity()
+
+    assert sum(
+        p.numel() for p in model.parameters()
+    ) == 2756352
+
+    return model.to(device)
+
+# ============================================================
+# 4. Batch loading
+# ============================================================
+
+def load_batch_file(path):
+    with np.load(path, allow_pickle=False) as z:
+
+        x = np.asarray(
+            z["spectrum"],
+            dtype=np.float32
+        ).copy()
+
+        y = np.asarray(
+            z["raman_target"],
+            dtype=np.float32
+        ).copy()
+
+    if x.shape != (1000, 1024):
+        raise ValueError(
+            f"Unexpected input shape: {path}: {x.shape}"
+        )
+
+    if y.shape != x.shape:
+        raise ValueError(
+            f"Target shape mismatch: {path}"
+        )
+
+    if not np.isfinite(x).all():
+        raise ValueError(f"Nonfinite input: {path}")
+
+    if not np.isfinite(y).all():
+        raise ValueError(f"Nonfinite target: {path}")
+
+    x = (x - INPUT_MEAN) / INPUT_STD
+    y = y / TARGET_STD
+
+    return (
+        np.asarray(x, dtype=np.float32),
+        np.asarray(y, dtype=np.float32)
+    )
+
+def iterate_batches(files, epoch, seed, shuffle):
+
+    if shuffle:
+        rng = np.random.default_rng(
+            seed + 100003 * epoch
+        )
+        order = rng.permutation(len(files))
+    else:
+        rng = None
+        order = np.arange(len(files))
+
+    for file_idx in order:
+
+        x, y = load_batch_file(files[file_idx])
+
+        if shuffle:
+            indices = rng.permutation(len(x))
+        else:
+            indices = np.arange(len(x))
+
+        for start in range(
+            0, len(indices), BATCH_SIZE
+        ):
+            idx = indices[
+                start:start + BATCH_SIZE
+            ]
+
+            xb = torch.from_numpy(
+                x[idx].copy()
+            ).to(device)
+
+            yb = torch.from_numpy(
+                y[idx].copy()
+            ).to(device)
+
+            yield xb, yb
+
+# ============================================================
+# 5. Training and validation epochs
+# ============================================================
+
+def run_epoch(model, files, epoch, seed, optimizer=None):
+
+    training = optimizer is not None
+
+    if training:
+        model.train()
+    else:
+        model.eval()
+
+    total_squared_error = 0.0
+    total_elements = 0
+    total_spectra = 0
+
+    context = (
+        torch.enable_grad()
+        if training
+        else torch.inference_mode()
+    )
+
+    with context:
+
+        for xb, yb in iterate_batches(
+            files, epoch, seed, shuffle=training
+        ):
+
+            if training:
+                optimizer.zero_grad(set_to_none=True)
+
+            pred = model(xb)
+
+            assert pred.shape == yb.shape
+
+            loss = nn.functional.mse_loss(
+                pred, yb
+            )
+
+            if not torch.isfinite(loss):
+                raise RuntimeError(
+                    "Nonfinite loss detected. "
+                    "Training halted."
+                )
+
+            if training:
+
+                loss.backward()
+
+                grad_norm = (
+                    torch.nn.utils.clip_grad_norm_(
+                        model.parameters(),
+                        max_norm=1.0,
+                        error_if_nonfinite=True
+                    )
+                )
+
+                if not torch.isfinite(grad_norm):
+                    raise RuntimeError(
+                        "Nonfinite gradient norm."
+                    )
+
+                optimizer.step()
+
+            elements = yb.numel()
+
+            total_squared_error += (
+                float(loss.detach().item())
+                * elements
+            )
+
+            total_elements += elements
+            total_spectra += len(yb)
+
+    return {
+        "mse": total_squared_error / total_elements,
+        "spectra": total_spectra
+    }
+
+# ============================================================
+# 6. Verify and snapshot training configuration
+# ============================================================
+
+RUN_ROOT.mkdir(parents=True, exist_ok=True)
+
+config_path = RUN_ROOT / "training_config.json"
+source_copy = RUN_ROOT / "official_CAE_source.py"
+
+if config_path.exists():
+
+    existing_config = json.loads(
+        config_path.read_text(encoding="utf-8")
+    )
+
+    assert existing_config == config, (
+        "Training configuration differs from the "
+        "existing run. Do not silently modify it."
+    )
+
+else:
+
+    atomic_text_save(config_text, config_path)
+
+if source_copy.exists():
+    assert sha256(source_copy) == SOURCE_SHA256
+else:
+    shutil.copy2(MODEL_SOURCE, source_copy)
+
+# Preserve notebook cell source if available.
+source_snapshot = RUN_ROOT / "training_cell_source.py"
+
+if not source_snapshot.exists():
+    try:
+        history = get_ipython().history_manager.input_hist_raw
+        cell_source = history[-1]
+
+        if "VECTOR8_THREE_SEED_TRAINING_V1" in cell_source:
+            atomic_text_save(
+                cell_source, source_snapshot
+            )
+        else:
+            print(
+                "Cell source unavailable in notebook history. "
+                "Save the Colab notebook to Drive."
+            )
+    except Exception:
+        print(
+            "Unable to snapshot cell source. "
+            "Save the Colab notebook to Drive."
+        )
+
+# ============================================================
+# 7. Seed training with epoch-level resume
+# ============================================================
+
+def train_seed(seed):
+
+    run_dir = RUN_ROOT / f"vector8_seed{seed}_v1"
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    last_path = run_dir / "last_model.pt"
+    best_path = run_dir / "best_model.pt"
+    history_path = run_dir / "training_history.csv"
+    manifest_path = run_dir / "run_manifest.json"
+
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+    torch.backends.cudnn.benchmark = False
+
+    model = create_model()
+
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=LEARNING_RATE,
+        weight_decay=WEIGHT_DECAY
+    )
+
+    start_epoch = 1
+    best_mse = float("inf")
+    best_epoch = 0
+
+    history = []
+
+    if last_path.exists():
+
+        checkpoint = torch.load(
+            last_path,
+            map_location=device,
+            weights_only=True
+        )
+
+        assert checkpoint["config_hash"] == config_hash
+        assert checkpoint["seed"] == seed
+
+        model.load_state_dict(
+            checkpoint["model_state"]
+        )
+
+        optimizer.load_state_dict(
+            checkpoint["optimizer_state"]
+        )
+
+        if "torch_rng_state" in checkpoint:
+            torch.set_rng_state(
+                checkpoint["torch_rng_state"].cpu()
+            )
+
+        if (
+            device.type == "cuda"
+            and "cuda_rng_states" in checkpoint
+        ):
+            torch.cuda.set_rng_state_all(
+                checkpoint["cuda_rng_states"]
+            )
+
+        start_epoch = checkpoint["epoch"] + 1
+        best_mse = checkpoint["best_val_mse"]
+        best_epoch = checkpoint["best_epoch"]
+
+        if history_path.exists():
+            history = pd.read_csv(
+                history_path
+            ).to_dict("records")
+
+        print(
+            f"\nRESUMING seed={seed} "
+            f"from epoch {start_epoch}"
+        )
+
+    else:
+        print(f"\nSTARTING seed={seed}")
+
+    if start_epoch > EPOCHS:
+        print(
+            f"Seed {seed} already completed "
+            f"{EPOCHS} epochs."
+        )
+        return
+
+    for epoch in range(start_epoch, EPOCHS + 1):
+
+        start_time = time.time()
+
+        train_metrics = run_epoch(
+            model,
+            train_files,
+            epoch,
+            seed,
+            optimizer=optimizer
+        )
+
+        val_metrics = run_epoch(
+            model,
+            val_files,
+            epoch,
+            seed,
+            optimizer=None
+        )
+
+        assert train_metrics["spectra"] == 100000
+        assert val_metrics["spectra"] == 10000
+
+        train_mse = train_metrics["mse"]
+        val_mse = val_metrics["mse"]
+
+        improved = val_mse < best_mse
+
+        if improved:
+            best_mse = val_mse
+            best_epoch = epoch
+
+        checkpoint = {
+            "architecture": "VECTOR8_CARSBench_v1",
+            "seed": seed,
+            "epoch": epoch,
+            "best_epoch": best_epoch,
+            "best_val_mse": best_mse,
+            "train_mse": train_mse,
+            "val_mse": val_mse,
+            "config_hash": config_hash,
+            "model_state": model.state_dict(),
+            "optimizer_state": optimizer.state_dict(),
+            "torch_rng_state": torch.get_rng_state(),
+            "cuda_rng_states": (
+                torch.cuda.get_rng_state_all()
+                if device.type == "cuda"
+                else []
+            ),
+        }
+
+        # Save the best model before proceeding.
+        if improved:
+            atomic_torch_save(
+                checkpoint, best_path
+            )
+
+        atomic_torch_save(
+            checkpoint, last_path
+        )
+
+        elapsed = time.time() - start_time
+
+        history.append({
+            "seed": seed,
+            "epoch": epoch,
+            "train_mse": train_mse,
+            "val_mse": val_mse,
+            "best_val_mse": best_mse,
+            "best_epoch": best_epoch,
+            "elapsed_seconds": elapsed,
+        })
+
+        atomic_text_save(
+            pd.DataFrame(history).to_csv(index=False),
+            history_path
+        )
+
+        manifest = {
+            "architecture": "VECTOR8_CARSBench_v1",
+            "seed": seed,
+            "completed_epochs": epoch,
+            "requested_epochs": EPOCHS,
+            "best_epoch": best_epoch,
+            "best_val_mse": best_mse,
+            "config_hash": config_hash,
+            "last_checkpoint": str(last_path),
+            "best_checkpoint": str(best_path),
+            "updated_utc": datetime.now(
+                timezone.utc
+            ).isoformat(),
+            "status": (
+                "completed"
+                if epoch == EPOCHS
+                else "in_progress"
+            ),
+            "ood_accessed": False
+        }
+
+        atomic_text_save(
+            json.dumps(manifest, indent=2),
+            manifest_path
+        )
+
+        print(
+            f"VECTOR8 seed={seed} "
+            f"epoch={epoch:02d}/{EPOCHS} "
+            f"train_MSE={train_mse:.8f} "
+            f"val_MSE={val_mse:.8f} "
+            f"best={best_mse:.8f} "
+            f"(epoch {best_epoch}) "
+            f"time={elapsed:.1f}s",
+            flush=True
+        )
+
+    print(
+        f"\nSEED {seed} COMPLETED: "
+        f"best epoch={best_epoch}, "
+        f"validation MSE={best_mse:.8f}"
+    )
+
+# ============================================================
+# 8. Execute selected seeds
+# ============================================================
+
+print("=" * 72)
+print("CARSBENCH V1: VECTOR-8 TRAINING")
+print("=" * 72)
+
+print("Device:", device)
+print("Seeds:", SEEDS)
+print("Training files:", len(train_files))
+print("Validation files:", len(val_files))
+print("Epoch limit:", EPOCHS)
+print("Config SHA256:", config_hash)
+print("Durable results:", RUN_ROOT)
+
+for seed in SEEDS:
+    train_seed(seed)
+
+print("\n" + "=" * 72)
+print("SELECTED VECTOR-8 TRAINING RUNS COMPLETED")
+print("=" * 72)
+print("Results saved to:", RUN_ROOT)
+print("OOD data accessed: NO")
+print("Historical checkpoints modified: NO")

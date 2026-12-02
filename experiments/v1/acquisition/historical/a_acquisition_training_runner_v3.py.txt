@@ -1,0 +1,334 @@
+"""CARSBench V1 A acquisition runner. Freeze with companion protocol and checksums.
+
+This is a new A-specific training implementation, not a bytewise port of historical
+training scripts. Original model architectures and model-specific objectives retained.
+"""
+from pathlib import Path
+import argparse
+import gc
+import hashlib
+import importlib.util
+import json
+import os
+import random
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+ROOT = Path('/content/drive/MyDrive/CARSBench_V1')
+BASE = ROOT / 'benchmark_results/v1/physics_informed'
+PROT_DIR = BASE / 'a_acquisition_protocol_freeze_v1'
+PROT_PATH = PROT_DIR / 'locked_protocol.json'
+PROT_SHA = '64eb2a38edf1d75785d3596a07f425edb00cd3012af5a802d8967a0c12b61056'
+RUN_DIR = BASE / 'a_acquisition_training_v1'
+MODELS = ('cnn', 'bilstm', 'unet', 'vector8', 'kk_supervised', 'kk_physics')
+SEEDS = (11, 22, 33)
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def config():
+    assert sha256(PROT_PATH) == PROT_SHA
+    p = json.loads(PROT_PATH.read_text())
+    assert p['status'] == 'protocol_frozen'
+    assert p['models'] == list(MODELS)
+    assert p['training_seeds'] == list(SEEDS)
+    assert p['training_spectra'] == 100000
+    assert p['validation_spectra'] == 10000
+    assert (p['epochs'], p['batch_size']) == (20, 64)
+    return p
+
+
+def load_module(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_MODULE_CACHE = {}
+
+def model_module(which, p):
+    source = ('a_kk_carsnet_model_v1.py' if which == 'kk'
+              else 'original_sources/' + {
+                'cnn': 'cnn_model.py',
+                'bilstm': 'bilstm_model.py',
+                'unet': 'unet_model.py',
+                'vector8': 'vector8_model.py',
+              }[which])
+    path = PROT_DIR / source
+    assert sha256(path) == p['model_source_sha256'][source]
+    if which not in _MODULE_CACHE:
+        _MODULE_CACHE[which] = load_module(path, 'carsbench_a_' + which)
+    return _MODULE_CACHE[which]
+
+
+def build_model(name, p):
+    assert name in MODELS
+    which = 'kk' if name.startswith('kk_') else name
+    mod = model_module(which, p)
+    if which == 'cnn':
+        return mod.CARSBenchCNN1D()
+    if which == 'bilstm':
+        return mod.CARSBenchBiLSTM(hidden_size=32, num_layers=2)
+    if which == 'unet':
+        return mod.CARSBenchUNet1D(base_channels=8)
+    if which == 'vector8':
+        net = mod.CAE_4(data_len=1024, kernel_size=8, is_skip=True)
+        assert isinstance(net.sigmoid, nn.Sigmoid)
+        net.sigmoid = nn.Identity()
+        return net
+    return mod.KKCARSNet(channels=48, knots=16)
+
+
+def batch_file(p, split, file_index):
+    assert split in ('source_train', 'source_validation')
+    max_files = 100 if split == 'source_train' else 10
+    assert isinstance(file_index, int) and 0 <= file_index < max_files
+    path = (ROOT / 'carsbench_v1_official/acquisition' / split
+            / 'A_typical/batches' / f'batch_{file_index:03d}.npz')
+    expected = p['train_validation_batch_sha256'][f'{split}/{path.name}']
+    assert sha256(path) == expected, f'Corrupt or changed batch: {path}'
+    return path
+
+
+def load_batch(p, split, file_index):
+    path = batch_file(p, split, file_index)
+    with np.load(path, allow_pickle=False) as z:
+        x = np.asarray(z['spectrum'], dtype=np.float32)
+        y = np.asarray(z['raman_target'], dtype=np.float32)
+        mask = np.asarray(z['observation_mask'], dtype=np.float32)
+    assert x.shape == y.shape == mask.shape == (1000, 1024)
+    assert np.isfinite(x).all() and np.isfinite(y).all()
+    assert np.isfinite(mask).all()
+    assert np.all((mask >= 0) & (mask <= 1))
+    return x, y, mask
+
+
+def loss_and_metric(net, name, p, x, y, mask, device):
+    norm = p['normalization']
+    if name.startswith('kk_'):
+        mx = torch.from_numpy(np.ascontiguousarray(x)).to(device)
+        my = torch.from_numpy(np.ascontiguousarray(y)).to(device)
+        mm = torch.from_numpy(np.ascontiguousarray(mask)).to(device)
+        result = net(mx, mm)
+        kk_module = model_module('kk', p)
+        l_raman, l_physics, l_prior = kk_module.physics_informed_losses(
+            result, mx, my, mm, noise_scale=0.0272)
+        total = l_raman if name == 'kk_supervised' else (
+            l_raman + 0.01 * l_physics + 0.001 * l_prior)
+        return total, l_raman
+    xx = ((x - np.float32(norm['input_mean']))
+          / np.float32(norm['input_std'])).astype(np.float32)
+    yy = (y / np.float32(norm['target_std'])).astype(np.float32)
+    xt = torch.from_numpy(np.ascontiguousarray(xx)).to(device)
+    yt = torch.from_numpy(np.ascontiguousarray(yy)).to(device)
+    if name != 'vector8':
+        xt = xt.unsqueeze(1)
+    prediction = net(xt).reshape(len(x), 1024)
+    metric = F.mse_loss(prediction, yt)
+    return metric, metric
+
+
+def seed_everything(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
+    if torch.cuda.is_available():
+        torch.backends.cuda.matmul.allow_tf32 = False
+
+
+def epoch_pass(net, name, p, epoch, seed, device, optimizer=None):
+    train = optimizer is not None
+    net.train(train)
+    split = 'source_train' if train else 'source_validation'
+    n_files = 100 if train else 10
+    file_order = (np.random.default_rng(seed + epoch * 1009).permutation(n_files)
+                  if train else range(n_files))
+    sq_error = 0.0
+    total_items = 0
+    total_loss = 0.0
+    for fidx in file_order:
+        fidx = int(fidx)
+        x, y, mask = load_batch(p, split, fidx)
+        rows = (np.random.default_rng(seed * 1000003 + epoch * 10007 + fidx)
+                .permutation(len(x)) if train else np.arange(len(x)))
+        for start in range(0, len(rows), int(p['batch_size'])):
+            ii = rows[start:start + int(p['batch_size'])]
+            if train:
+                optimizer.zero_grad(set_to_none=True)
+            with torch.set_grad_enabled(train):
+                loss, metric = loss_and_metric(net, name, p,
+                                               x[ii], y[ii], mask[ii], device)
+                if not torch.isfinite(loss) or not torch.isfinite(metric):
+                    raise FloatingPointError((name, epoch, fidx, start))
+                if train:
+                    loss.backward()
+                    if name == 'vector8':
+                        torch.nn.utils.clip_grad_norm_(
+                            net.parameters(),
+                            max_norm=1.0,
+                            error_if_nonfinite=True)
+                    elif name.startswith('kk_'):
+                        torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+                    optimizer.step()
+            n = len(ii) * 1024
+            sq_error += float(metric.detach()) * n
+            total_loss += float(loss.detach()) * n
+            total_items += n
+        if (fidx + 1) % 20 == 0:
+            print(f'{name} seed={seed} {split}: file {fidx + 1}/{n_files}', flush=True)
+    return {'normalized_raman_mse': sq_error / total_items,
+            'objective': total_loss / total_items}
+
+
+def save_pt_atomic(path, payload):
+    temp = path.with_name(path.name + '.partial')
+    assert not temp.exists(), f'Unresolved partial checkpoint: {temp}'
+    torch.save(payload, temp)
+    os.replace(temp, path)
+
+
+def write_json_atomic(path, payload):
+    temp = path.with_name(path.name + '.partial')
+    assert not temp.exists(), f'Unresolved partial file: {temp}'
+    temp.write_text(json.dumps(payload, indent=2, sort_keys=True))
+    os.replace(temp, path)
+
+
+def run_training(name, seed):
+    p = config()
+    assert name in MODELS and seed in SEEDS
+    assert sha256(__file__) == json.loads(
+        (Path(__file__).parent / 'runner_freeze_manifest.json').read_text()
+    )['runner_sha256']
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    seed_everything(seed)
+    net = build_model(name, p).to(device)
+    opt = torch.optim.AdamW(net.parameters(),
+                            lr=float(p['learning_rate']),
+                            weight_decay=float(p['weight_decay']))
+    run_path = RUN_DIR / f'{name}_seed{seed}_v1'
+    run_path.mkdir(parents=True, exist_ok=True)
+    best = run_path / 'best_model.pt'
+    last = run_path / 'last_model.pt'
+    history_file = run_path / 'training_history.json'
+    complete_file = run_path / 'run_manifest.json'
+    if complete_file.exists():
+        raise RuntimeError(f'Run already completed: {complete_file}')
+    history = []
+    best_mse, best_epoch, next_epoch = float('inf'), 0, 1
+    if last.exists():
+        ck = torch.load(last, map_location='cpu', weights_only=True)
+        assert (ck['model'], int(ck['seed'])) == (name, seed)
+        assert ck['protocol_sha256'] == PROT_SHA
+        assert ck['runner_sha256'] == sha256(__file__)
+        net.load_state_dict(ck['model_state'], strict=True)
+        opt.load_state_dict(ck['optimizer_state'])
+        best_mse = float(ck['best_val_mse'])
+        best_epoch = int(ck['best_epoch'])
+        next_epoch = int(ck['epoch']) + 1
+        history = ck['history']
+        torch.set_rng_state(ck['rng_cpu'])
+        if device.type == 'cuda':
+            torch.cuda.set_rng_state_all(ck['rng_cuda'])
+        assert len(history) == next_epoch - 1
+        if best_epoch:
+            assert best.exists(), 'Missing best checkpoint'
+            bc = torch.load(best, map_location='cpu', weights_only=True)
+            assert int(bc['epoch']) == best_epoch <= int(ck['epoch'])
+            assert abs(float(bc['validation_loss']) - best_mse) < 1e-10
+    else:
+        assert not best.exists() and not history_file.exists(), (
+            'Incomplete run detected; inspect files before continuing')
+    deltas = {'protocol_sha256': PROT_SHA, 'runner_sha256': sha256(__file__),
+              'model': name, 'seed': seed}
+    for epoch in range(next_epoch, int(p['epochs']) + 1):
+        tr = epoch_pass(net, name, p, epoch, seed, device, optimizer=opt)
+        with torch.no_grad():
+            va = epoch_pass(net, name, p, epoch, seed, device, optimizer=None)
+        val_mse = va['normalized_raman_mse']
+        improved = val_mse < best_mse
+        if improved:
+            best_mse = val_mse
+            best_epoch = epoch
+            save_pt_atomic(best, {
+                **deltas, 'epoch': epoch, 'validation_loss': val_mse,
+                'model_state': net.state_dict(),
+            })
+        history.append({'epoch': epoch, 'train': tr,
+                        'validation': va, 'best_epoch': best_epoch})
+        save_pt_atomic(last, {
+            **deltas, 'epoch': epoch, 'best_epoch': best_epoch,
+            'best_val_mse': best_mse, 'model_state': net.state_dict(),
+            'optimizer_state': opt.state_dict(),
+            'rng_cpu': torch.get_rng_state(),
+            'rng_cuda': torch.cuda.get_rng_state_all() if device.type == 'cuda' else [],
+            'history': history,
+        })
+        write_json_atomic(history_file, history)
+        print(f'{name} seed={seed}, epoch {epoch}/20: '
+              f'train MSE {tr["normalized_raman_mse"]:.8f}, '
+              f'val MSE {val_mse:.8f}, best {best_mse:.8f}', flush=True)
+    assert best_epoch >= 1
+    write_json_atomic(complete_file, {
+        **deltas, 'status': 'completed', 'epochs': int(p['epochs']),
+        'best_epoch': best_epoch, 'best_val_mse': best_mse,
+        'best_checkpoint_sha256': sha256(best),
+        'last_checkpoint_sha256': sha256(last),
+        'history_sha256': sha256(history_file),
+        'training_domain': 'A_typical/source_train',
+        'selection_split': 'A_typical/source_validation',
+        'test_or_ood_data_accessed': False,
+    })
+
+
+def smoke(name, device):
+    p = config()
+    seed_everything(11)
+    x, y, mask = load_batch(p, 'source_train', 0)
+    x, y, mask = x[:2], y[:2], mask[:2]
+    net = build_model(name, p).to(device)
+    # cuDNN RNN backward requires training mode.
+    # VECTOR-8 remains forward-only in eval mode.
+    grad = name != 'vector8'
+    net.train(grad)
+    with torch.set_grad_enabled(grad):
+        loss, metric = loss_and_metric(net, name, p, x, y, mask, device)
+        assert torch.isfinite(loss) and torch.isfinite(metric)
+        if grad:
+            loss.backward()
+            assert any(par.grad is not None for par in net.parameters())
+    result = {'model': name, 'loss': float(loss.detach().cpu()),
+              'normalized_raman_mse': float(metric.detach().cpu()),
+              'backward_tested': bool(grad), 'samples': 2,
+              'train_only': True}
+    del net, loss, metric
+    gc.collect()
+    if device.type == 'cuda':
+        torch.cuda.empty_cache()
+    return result
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--model', required=True, choices=MODELS)
+    parser.add_argument('--seed', type=int, choices=SEEDS, default=11)
+    parser.add_argument('--smoke', action='store_true')
+    args = parser.parse_args()
+    if args.smoke:
+        print(smoke(args.model, torch.device('cuda' if torch.cuda.is_available() else 'cpu')))
+    else:
+        run_training(args.model, args.seed)

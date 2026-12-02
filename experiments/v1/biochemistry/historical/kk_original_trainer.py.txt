@@ -1,0 +1,465 @@
+
+from pathlib import Path
+from datetime import datetime, timezone
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import time
+
+import numpy as np
+import pandas as pd
+import torch
+
+ROOT = Path("/content/drive/MyDrive/CARSBench_V1")
+
+BASE = ROOT / "benchmark_results/v1/physics_informed"
+ARCHIVE = BASE / "kk_carsnet_architecture_smoke_v1"
+EXPERIMENT = BASE / "kk_carsnet_training_v1"
+
+TRAIN_DIR = (
+    ROOT / "carsbench_v1_official/chemistry"
+    / "source_train/H_biochemical_source/batches"
+)
+VAL_DIR = (
+    ROOT / "carsbench_v1_official/chemistry"
+    / "source_validation/H_biochemical_source/batches"
+)
+
+MODEL_FILE = ARCHIVE / "kk_carsnet_model_v1.py"
+SCRIPT_FILE = EXPERIMENT / "train_kk_carsnet_v1.py"
+CONFIG_FILE = EXPERIMENT / "training_config.json"
+
+MODE = RUN_MODE
+SEED = int(RUN_SEED)
+STOP_EPOCH = int(RUN_TO_EPOCH)
+
+assert MODE in ("supervised", "physics")
+assert SEED in (11, 22, 33)
+assert 1 <= STOP_EPOCH <= 20
+
+EXPECTED_MODEL_SHA = (
+    "3932fe916f6752cfa3174d47f45ea7b8c937f49d694351eda2290cb7281a8228"
+)
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def atomic_bytes(path, payload):
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("wb") as f:
+        f.write(payload)
+    os.replace(tmp, path)
+
+def atomic_json(path, obj):
+    content = json.dumps(
+        obj, sort_keys=True, indent=2
+    ).encode("utf-8")
+    atomic_bytes(path, content)
+
+def atomic_checkpoint(path, state):
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(state, tmp)
+    os.replace(tmp, path)
+
+def atomic_history(path, rows):
+    frame = pd.DataFrame(rows)
+    atomic_bytes(
+        path,
+        frame.to_csv(index=False).encode("utf-8")
+    )
+
+assert MODEL_FILE.is_file()
+assert SCRIPT_FILE.is_file()
+assert sha256_file(MODEL_FILE) == EXPECTED_MODEL_SHA
+assert TRAIN_DIR.is_dir() and VAL_DIR.is_dir()
+
+train_files = sorted(TRAIN_DIR.glob("batch_*.npz"))
+val_files = sorted(VAL_DIR.glob("batch_*.npz"))
+
+assert len(train_files) == 100
+assert len(val_files) == 10
+
+config = {
+    "architecture": "KKCARSNet",
+    "model_source_sha256": EXPECTED_MODEL_SHA,
+    "training_script_sha256": sha256_file(SCRIPT_FILE),
+    "channels": 48,
+    "nuisance_knots": 16,
+    "kk_padding": 1024,
+    "fixed_psf_fwhm_cm1": 11.5,
+    "batch_size": 64,
+    "epochs": 20,
+    "seeds": [11, 22, 33],
+    "modes": ["supervised", "physics"],
+    "optimizer": "AdamW",
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "gradient_clip_norm": 1.0,
+    "lambda_physics": 0.01,
+    "lambda_nuisance_prior": 0.001,
+    "physics_noise_scale": 0.0272,
+    "selection_metric": "val_raman_mse",
+    "training_spectra": 100000,
+    "validation_spectra": 10000,
+    "input_fields": ["spectrum", "observation_mask"],
+    "supervision_field": "raman_target",
+    "oracle_metadata_used": False,
+    "ood_accessed": False,
+}
+
+config_blob = json.dumps(
+    config, sort_keys=True, indent=2
+).encode("utf-8")
+
+config_hash = hashlib.sha256(
+    config_blob
+).hexdigest()
+
+if CONFIG_FILE.exists():
+    assert CONFIG_FILE.read_bytes() == config_blob, (
+        "Frozen configuration differs. "
+        "Do not overwrite the original protocol."
+    )
+else:
+    atomic_bytes(CONFIG_FILE, config_blob)
+
+spec = importlib.util.spec_from_file_location(
+    "kk_carsnet_frozen_v1", MODEL_FILE
+)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+DEVICE = torch.device(
+    "cuda" if torch.cuda.is_available() else "cpu"
+)
+
+torch.manual_seed(SEED)
+np.random.seed(SEED)
+if DEVICE.type == "cuda":
+    torch.cuda.manual_seed_all(SEED)
+
+model = module.KKCARSNet(
+    channels=48, knots=16
+).to(DEVICE)
+
+assert sum(
+    p.numel() for p in model.parameters()
+) == 251619
+
+optimizer = torch.optim.AdamW(
+    model.parameters(),
+    lr=0.001,
+    weight_decay=0.0001
+)
+
+RUN_DIR = EXPERIMENT / f"{MODE}_seed{SEED}_v1"
+RUN_DIR.mkdir(parents=True, exist_ok=True)
+
+LAST = RUN_DIR / "last_model.pt"
+BEST = RUN_DIR / "best_model.pt"
+HISTORY = RUN_DIR / "training_history.csv"
+MANIFEST = RUN_DIR / "run_manifest.json"
+
+history = []
+start_epoch = 1
+best_mse = float("inf")
+best_epoch = 0
+
+if LAST.exists():
+    state = torch.load(
+        LAST, map_location=DEVICE, weights_only=True
+    )
+
+    assert state["config_hash"] == config_hash
+    assert state["mode"] == MODE
+    assert state["seed"] == SEED
+    assert state["model_source_sha256"] == EXPECTED_MODEL_SHA
+
+    model.load_state_dict(state["model_state"])
+    optimizer.load_state_dict(state["optimizer_state"])
+
+    torch.set_rng_state(
+        state["torch_rng_state"].cpu()
+    )
+
+    if DEVICE.type == "cuda":
+        if state["cuda_rng_states"] is not None:
+            torch.cuda.set_rng_state_all(
+                [
+                    v.cpu()
+                    for v in state["cuda_rng_states"]
+                ]
+            )
+
+    history = state["history"]
+    best_mse = float(state["best_val_mse"])
+    best_epoch = int(state["best_epoch"])
+    start_epoch = int(state["epoch"]) + 1
+
+    assert len(history) == start_epoch - 1
+    assert BEST.exists()
+
+    best_state = torch.load(
+        BEST, map_location="cpu", weights_only=True
+    )
+    assert best_state["epoch"] == best_epoch
+    assert abs(
+        best_state["best_val_mse"] - best_mse
+    ) < 1e-10
+
+    atomic_history(HISTORY, history)
+
+    print(
+        f"RESUMING {MODE} seed={SEED} "
+        f"at epoch {start_epoch}"
+    )
+
+else:
+    assert not BEST.exists(), (
+        "Best checkpoint exists without last checkpoint. "
+        "Inspect before proceeding."
+    )
+
+def load_arrays(path):
+    with np.load(path, allow_pickle=False) as z:
+        x = np.asarray(
+            z["spectrum"], dtype=np.float32
+        ).copy()
+        y = np.asarray(
+            z["raman_target"], dtype=np.float32
+        ).copy()
+        mask = np.asarray(
+            z["observation_mask"], dtype=np.float32
+        ).copy()
+
+    assert x.shape == y.shape == mask.shape
+    assert x.ndim == 2 and x.shape[1] == 1024
+    assert np.isfinite(x).all()
+    assert np.isfinite(y).all()
+    assert np.isfinite(mask).all()
+    assert np.all((mask == 0) | (mask == 1))
+
+    return x, y, mask
+
+def run_epoch(epoch, training):
+    model.train(training)
+
+    files = train_files if training else val_files
+
+    rng = np.random.default_rng(
+        SEED + 100003 * epoch
+    )
+
+    file_order = (
+        rng.permutation(len(files))
+        if training
+        else np.arange(len(files))
+    )
+
+    totals = {
+        "raman": 0.0,
+        "physics": 0.0,
+        "prior": 0.0,
+        "total": 0.0,
+        "n": 0,
+    }
+
+    for file_index in file_order:
+        x_np, y_np, m_np = load_arrays(
+            files[int(file_index)]
+        )
+
+        indices = (
+            rng.permutation(len(x_np))
+            if training
+            else np.arange(len(x_np))
+        )
+
+        for start in range(0, len(indices), 64):
+            batch_indices = indices[start:start + 64]
+            n = len(batch_indices)
+
+            x = torch.from_numpy(
+                x_np[batch_indices]
+            ).to(DEVICE)
+
+            y = torch.from_numpy(
+                y_np[batch_indices]
+            ).to(DEVICE)
+
+            mask = torch.from_numpy(
+                m_np[batch_indices]
+            ).to(DEVICE)
+
+            if training:
+                optimizer.zero_grad(set_to_none=True)
+
+            with torch.set_grad_enabled(training):
+                output = model(x, mask)
+
+                l_raman, l_physics, l_prior = (
+                    module.physics_informed_losses(
+                        output, x, y, mask,
+                        noise_scale=0.0272
+                    )
+                )
+
+                total_loss = l_raman
+
+                if MODE == "physics":
+                    total_loss = (
+                        l_raman
+                        + 0.01 * l_physics
+                        + 0.001 * l_prior
+                    )
+
+                if training:
+                    total_loss.backward()
+
+                    torch.nn.utils.clip_grad_norm_(
+                        model.parameters(), max_norm=1.0,
+                        error_if_nonfinite=True
+                    )
+
+                    optimizer.step()
+
+            for name, loss in [
+                ("raman", l_raman),
+                ("physics", l_physics),
+                ("prior", l_prior),
+                ("total", total_loss),
+            ]:
+                value = float(loss.detach().item())
+                assert np.isfinite(value)
+                totals[name] += value * n
+
+            totals["n"] += n
+
+    expected = 100000 if training else 10000
+    assert totals["n"] == expected
+
+    return {
+        key: totals[key] / totals["n"]
+        for key in ("raman", "physics", "prior", "total")
+    }
+
+print("=" * 76)
+print("CARSBENCH V1: KK-CARSNET TRAINING")
+print("=" * 76)
+print("Device:", DEVICE)
+print("Mode:", MODE)
+print("Seed:", SEED)
+print("Run through epoch:", STOP_EPOCH)
+print("Frozen epoch budget:", config["epochs"])
+print("Configuration SHA256:", config_hash)
+print("Results:", RUN_DIR)
+
+for epoch in range(start_epoch, STOP_EPOCH + 1):
+    t0 = time.perf_counter()
+
+    train = run_epoch(epoch, training=True)
+    valid = run_epoch(epoch, training=False)
+
+    val_mse = float(valid["raman"])
+    improved = val_mse < best_mse
+
+    if improved:
+        best_mse = val_mse
+        best_epoch = epoch
+
+    row = {
+        "mode": MODE,
+        "seed": SEED,
+        "epoch": epoch,
+        "train_raman_mse": train["raman"],
+        "val_raman_mse": val_mse,
+        "train_physics": train["physics"],
+        "val_physics": valid["physics"],
+        "train_prior": train["prior"],
+        "val_prior": valid["prior"],
+        "train_total": train["total"],
+        "val_total": valid["total"],
+        "best_epoch_so_far": best_epoch,
+        "best_mse_so_far": best_mse,
+        "elapsed_seconds": time.perf_counter() - t0,
+    }
+
+    history.append(row)
+
+    checkpoint = {
+        "mode": MODE,
+        "seed": SEED,
+        "epoch": epoch,
+        "best_epoch": best_epoch,
+        "best_val_mse": best_mse,
+        "config_hash": config_hash,
+        "model_source_sha256": EXPECTED_MODEL_SHA,
+        "model_state": model.state_dict(),
+        "optimizer_state": optimizer.state_dict(),
+        "torch_rng_state": torch.get_rng_state(),
+        "cuda_rng_states": (
+            torch.cuda.get_rng_state_all()
+            if DEVICE.type == "cuda"
+            else None
+        ),
+        "history": history,
+    }
+
+    if improved:
+        atomic_checkpoint(BEST, checkpoint)
+
+    atomic_checkpoint(LAST, checkpoint)
+    atomic_history(HISTORY, history)
+
+    atomic_json(MANIFEST, {
+        "analysis": "KK-CARSNet training",
+        "mode": MODE,
+        "seed": SEED,
+        "status": (
+            "completed" if epoch == 20
+            else "in_progress"
+        ),
+        "completed_epochs": epoch,
+        "best_epoch": best_epoch,
+        "best_val_mse": best_mse,
+        "config_hash": config_hash,
+        "model_source_sha256": EXPECTED_MODEL_SHA,
+        "best_checkpoint_sha256": sha256_file(BEST),
+        "last_checkpoint_sha256": sha256_file(LAST),
+        "updated_utc": datetime.now(
+            timezone.utc
+        ).isoformat(),
+        "ood_accessed": False,
+        "historical_models_modified": False,
+    })
+
+    print(
+        f"{MODE} seed={SEED} "
+        f"epoch={epoch:02d}/20 "
+        f"train_MSE={train['raman']:.8f} "
+        f"val_MSE={val_mse:.8f} "
+        f"train_physics={train['physics']:.5f} "
+        f"val_physics={valid['physics']:.5f} "
+        f"best={best_mse:.8f} "
+        f"(epoch {best_epoch}) "
+        f"time={row['elapsed_seconds']:.1f}s",
+        flush=True
+    )
+
+print("\n" + "=" * 76)
+print("RUN STOPPED AT REQUESTED EPOCH")
+print("=" * 76)
+print("Mode:", MODE)
+print("Seed:", SEED)
+print("Completed epochs:", len(history))
+print("Best epoch:", best_epoch)
+print("Best validation MSE:", f"{best_mse:.8f}")
+print("Saved:", RUN_DIR)
+print("OOD data accessed: NO")
+print("Historical models modified: NO")

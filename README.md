@@ -116,7 +116,7 @@ CARSBench is **alpha-stage research software**.
 | GitHub Actions CI | Implemented |
 | Citation metadata | Implemented |
 | Changelog | Implemented |
-| Full ML training benchmark | Planned |
+| Full ML training benchmark | Computational experiments completed; full research release pending |
 | Real experimental validation | Planned |
 
 ---
@@ -515,7 +515,7 @@ CARSBench is a simulation and benchmarking framework for research and education.
 
 - The simulator is not a substitute for experimental validation.
 - Generated spectra are synthetic and depend on the assumptions of the simulation model.
-- Full ML training pipelines are not yet included.
+- Multi-model training experiments have been completed. The complete historical training and evaluation workflow is pending public integration.
 - Real-data validation is planned but not yet part of the core benchmark.
 - Benchmark results are simulation-based evaluation, not experimental proof.
 

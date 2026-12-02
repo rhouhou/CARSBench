@@ -1,0 +1,59 @@
+{
+  "protocol_sha256": "d2cc4b90950d77a44349496738f0fc88c94715fd5b470d482a0c0cfe3996e725",
+  "grid_sha256": "3d7d8485aabec6cbe98cb5e216f4bb81d2e9432b978ab4d8681aa6df9ebbedbb",
+  "selected": {
+    "A": {
+      "MEM": {
+        "track": "A",
+        "method": "MEM",
+        "base_order": 128,
+        "pad": 0,
+        "regularisation": 0.0,
+        "sigma": 0,
+        "calibration": "affine",
+        "slope": 1.0066645842141995,
+        "intercept": 0.018614314781852454,
+        "selection_mean_rmse": 0.017156274715768742
+      },
+      "KK": {
+        "track": "A",
+        "method": "KK",
+        "base_order": 0,
+        "pad": 0,
+        "regularisation": 0.0,
+        "sigma": 4,
+        "calibration": "affine",
+        "slope": 1.099062144490777,
+        "intercept": 0.017965242113464498,
+        "selection_mean_rmse": 0.018240188941321078
+      }
+    },
+    "H": {
+      "MEM": {
+        "track": "H",
+        "method": "MEM",
+        "base_order": 128,
+        "pad": 0,
+        "regularisation": 0.0,
+        "sigma": 0,
+        "calibration": "affine",
+        "slope": 1.0023371247009856,
+        "intercept": 0.02357431005291259,
+        "selection_mean_rmse": 0.017915605079393
+      },
+      "KK": {
+        "track": "H",
+        "method": "KK",
+        "base_order": 0,
+        "pad": 0,
+        "regularisation": 0.0,
+        "sigma": 4,
+        "calibration": "affine",
+        "slope": 1.077106289787207,
+        "intercept": 0.022918152549300262,
+        "selection_mean_rmse": 0.01970759187718344
+      }
+    }
+  },
+  "confirmation_read": false
+}

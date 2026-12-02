@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import argparse
@@ -20,27 +19,13 @@ from CARSBench.ml import (
     train_with_early_stopping,
 )
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
-SPEC_PATH = (
-    ROOT
-    / "specs"
-    / "carsbench_v1.json"
-)
+SPEC_PATH = ROOT / "specs" / "carsbench_v1.json"
 
-SCRIPT08_PATH = (
-    ROOT
-    / "scripts"
-    / "08_run_acquisition_scale_study.py"
-)
+SCRIPT08_PATH = ROOT / "scripts" / "08_run_acquisition_scale_study.py"
 
-OUTPUT_ROOT = (
-    ROOT
-    / "results"
-    / "cross_simulator"
-    / "fingerprint_source"
-)
+OUTPUT_ROOT = ROOT / "results" / "cross_simulator" / "fingerprint_source"
 
 TRAIN_SIZE = 100_000
 VALIDATION_SIZE = 5_000
@@ -56,32 +41,22 @@ MODEL_SEEDS = [
 # Load the already-established acquisition data protocol
 # ============================================================
 
+
 def load_acquisition_protocol():
     if not SCRIPT08_PATH.exists():
-        raise FileNotFoundError(
-            f"Missing source protocol script: {SCRIPT08_PATH}"
-        )
+        raise FileNotFoundError(f"Missing source protocol script: {SCRIPT08_PATH}")
 
     spec = importlib.util.spec_from_file_location(
         "carsbench_acquisition_scale",
         SCRIPT08_PATH,
     )
 
-    if (
-        spec is None
-        or spec.loader is None
-    ):
-        raise RuntimeError(
-            f"Could not import {SCRIPT08_PATH}"
-        )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not import {SCRIPT08_PATH}")
 
-    module = importlib.util.module_from_spec(
-        spec
-    )
+    module = importlib.util.module_from_spec(spec)
 
-    spec.loader.exec_module(
-        module
-    )
+    spec.loader.exec_module(module)
 
     return module
 
@@ -89,6 +64,7 @@ def load_acquisition_protocol():
 # ============================================================
 # Fingerprint view
 # ============================================================
+
 
 class FingerprintDataset(ChunkedNPZDataset):
     """
@@ -111,13 +87,9 @@ class FingerprintDataset(ChunkedNPZDataset):
         )
 
         if self.fingerprint_mask.ndim != 1:
-            raise ValueError(
-                "fingerprint_mask must be one-dimensional."
-            )
+            raise ValueError("fingerprint_mask must be one-dimensional.")
 
-        if int(
-            self.fingerprint_mask.sum()
-        ) != 512:
+        if int(self.fingerprint_mask.sum()) != 512:
             raise ValueError(
                 "Expected 512 fingerprint points, "
                 f"found "
@@ -129,9 +101,7 @@ class FingerprintDataset(ChunkedNPZDataset):
         index: int,
     ) -> dict:
 
-        item = super().__getitem__(
-            index
-        )
+        item = super().__getitem__(index)
 
         fp = self.fingerprint_mask
 
@@ -155,26 +125,16 @@ class FingerprintDataset(ChunkedNPZDataset):
             dtype=np.float32,
         )
 
-        if (
-            raw_spectrum.shape[-1]
-            != len(fp)
-        ):
+        if raw_spectrum.shape[-1] != len(fp):
             raise ValueError(
-                "Fingerprint mask length does not match "
-                "source spectrum."
+                "Fingerprint mask length does not match " "source spectrum."
             )
 
-        spectrum = raw_spectrum[
-            fp
-        ]
+        spectrum = raw_spectrum[fp]
 
-        observation_mask = raw_mask[
-            fp
-        ]
+        observation_mask = raw_mask[fp]
 
-        axis = raw_axis[
-            fp
-        ]
+        axis = raw_axis[fp]
 
         if raw_target.ndim == 2:
             target = raw_target[
@@ -183,18 +143,10 @@ class FingerprintDataset(ChunkedNPZDataset):
             ]
 
         elif raw_target.ndim == 1:
-            target = raw_target[
-                fp
-            ][
-                np.newaxis,
-                :
-            ]
+            target = raw_target[fp][np.newaxis, :]
 
         else:
-            raise ValueError(
-                "Unexpected target shape: "
-                f"{raw_target.shape}"
-            )
+            raise ValueError("Unexpected target shape: " f"{raw_target.shape}")
 
         model_input = np.stack(
             [
@@ -207,29 +159,17 @@ class FingerprintDataset(ChunkedNPZDataset):
             copy=False,
         )
 
-        result = dict(
-            item
-        )
+        result = dict(item)
 
-        result[
-            "spectrum"
-        ] = spectrum
+        result["spectrum"] = spectrum
 
-        result[
-            "observation_mask"
-        ] = observation_mask
+        result["observation_mask"] = observation_mask
 
-        result[
-            "target"
-        ] = target
+        result["target"] = target
 
-        result[
-            "axis"
-        ] = axis
+        result["axis"] = axis
 
-        result[
-            "input"
-        ] = model_input
+        result["input"] = model_input
 
         return result
 
@@ -238,76 +178,36 @@ class FingerprintDataset(ChunkedNPZDataset):
 # Fingerprint axis
 # ============================================================
 
+
 def load_fingerprint_mask():
     with SPEC_PATH.open(
         "r",
         encoding="utf-8",
     ) as handle:
-        spec = json.load(
-            handle
-        )
+        spec = json.load(handle)
 
-    canonical = (
-        spec["canonical_axis"]
-    )
+    canonical = spec["canonical_axis"]
 
     axis = np.linspace(
-        float(
-            canonical[
-                "nu_min_cm1"
-            ]
-        ),
-        float(
-            canonical[
-                "nu_max_cm1"
-            ]
-        ),
-        int(
-            canonical[
-                "num_points"
-            ]
-        ),
+        float(canonical["nu_min_cm1"]),
+        float(canonical["nu_max_cm1"]),
+        int(canonical["num_points"]),
         dtype=np.float64,
     )
 
-    window = (
-        spec[
-            "observation_windows"
-        ][
-            "fingerprint"
-        ]
-    )
+    window = spec["observation_windows"]["fingerprint"]
 
-    lower = float(
-        window[
-            "nu_min_cm1"
-        ]
-    )
+    lower = float(window["nu_min_cm1"])
 
-    upper = float(
-        window[
-            "nu_max_cm1"
-        ]
-    )
+    upper = float(window["nu_max_cm1"])
 
-    fingerprint_mask = (
-        (axis >= lower)
-        & (axis <= upper)
-    )
+    fingerprint_mask = (axis >= lower) & (axis <= upper)
 
-    fingerprint_axis = (
-        axis[
-            fingerprint_mask
-        ]
-    )
+    fingerprint_axis = axis[fingerprint_mask]
 
-    if (
-        len(fingerprint_axis)
-        != 512
-    ):
+    if len(fingerprint_axis) != 512:
         raise RuntimeError(
-            "Expected 512 fingerprint points, "
-            f"found {len(fingerprint_axis)}."
+            "Expected 512 fingerprint points, " f"found {len(fingerprint_axis)}."
         )
 
     return (
@@ -319,6 +219,7 @@ def load_fingerprint_mask():
 # ============================================================
 # Training configuration
 # ============================================================
+
 
 def build_training_config():
     return TrainingConfig(
@@ -336,6 +237,7 @@ def build_training_config():
 # One model seed
 # ============================================================
 
+
 def run_seed(
     *,
     seed: int,
@@ -345,33 +247,15 @@ def run_seed(
     fingerprint_axis,
 ):
 
-    run_root = (
-        OUTPUT_ROOT
-        / (
-            "A_fingerprint_"
-            f"train100000_seed{seed}"
-        )
-    )
+    run_root = OUTPUT_ROOT / ("A_fingerprint_" f"train100000_seed{seed}")
 
-    model_path = (
-        run_root
-        / "model.pt"
-    )
+    model_path = run_root / "model.pt"
 
-    normalization_path = (
-        run_root
-        / "normalization.json"
-    )
+    normalization_path = run_root / "normalization.json"
 
-    training_path = (
-        run_root
-        / "training.json"
-    )
+    training_path = run_root / "training.json"
 
-    protocol_path = (
-        run_root
-        / "cross_simulator_source_protocol.json"
-    )
+    protocol_path = run_root / "cross_simulator_source_protocol.json"
 
     # --------------------------------------------------------
     # Reuse completed run
@@ -384,14 +268,9 @@ def run_seed(
         and protocol_path.exists()
     ):
         print()
-        print(
-            f"Seed {seed}: completed "
-            "fingerprint model already exists."
-        )
+        print(f"Seed {seed}: completed " "fingerprint model already exists.")
 
-        print(
-            "No training repeated."
-        )
+        print("No training repeated.")
 
         return
 
@@ -402,10 +281,7 @@ def run_seed(
 
     print()
     print("=" * 72)
-    print(
-        "FINGERPRINT SOURCE MODEL "
-        f"— SEED {seed}"
-    )
+    print("FINGERPRINT SOURCE MODEL " f"— SEED {seed}")
     print("=" * 72)
 
     print(
@@ -437,25 +313,16 @@ def run_seed(
     # --------------------------------------------------------
 
     print()
-    print(
-        "Fitting source-only fingerprint normalization..."
+    print("Fitting source-only fingerprint normalization...")
+
+    normalization_start = time.perf_counter()
+
+    normalization = fit_normalization(
+        train_dataset,
+        num_samples=TRAIN_SIZE,
     )
 
-    normalization_start = (
-        time.perf_counter()
-    )
-
-    normalization = (
-        fit_normalization(
-            train_dataset,
-            num_samples=TRAIN_SIZE,
-        )
-    )
-
-    normalization_seconds = (
-        time.perf_counter()
-        - normalization_start
-    )
+    normalization_seconds = time.perf_counter() - normalization_start
 
     print()
     print(
@@ -475,74 +342,48 @@ def run_seed(
     # Model
     # --------------------------------------------------------
 
-    seed_everything(
-        seed
+    seed_everything(seed)
+
+    model = CARSBaselineCNN(
+        in_channels=2,
+        hidden_channels=64,
+        num_blocks=6,
+        kernel_size=7,
     )
 
-    model = (
-        CARSBaselineCNN(
-            in_channels=2,
-            hidden_channels=64,
-            num_blocks=6,
-            kernel_size=7,
-        )
-    )
-
-    config = (
-        build_training_config()
-    )
+    config = build_training_config()
 
     # --------------------------------------------------------
     # Train
     # --------------------------------------------------------
 
     print()
-    print(
-        "Training fingerprint model..."
+    print("Training fingerprint model...")
+
+    print("CRIMSON samples used for training: 0")
+
+    print("CRIMSON samples used for validation: 0")
+
+    print("CRIMSON samples used for normalization: 0")
+
+    training_start = time.perf_counter()
+
+    training_result = train_with_early_stopping(
+        model,
+        train_dataset,
+        validation_dataset,
+        normalization,
+        model_seed=seed,
+        num_train_samples=TRAIN_SIZE,
+        config=config,
+        device=device,
+        checkpoint_path=(run_root / "best_checkpoint.pt"),
     )
 
-    print(
-        "CRIMSON samples used for training: 0"
-    )
-
-    print(
-        "CRIMSON samples used for validation: 0"
-    )
-
-    print(
-        "CRIMSON samples used for normalization: 0"
-    )
-
-    training_start = (
-        time.perf_counter()
-    )
-
-    training_result = (
-        train_with_early_stopping(
-            model,
-            train_dataset,
-            validation_dataset,
-            normalization,
-            model_seed=seed,
-            num_train_samples=TRAIN_SIZE,
-            config=config,
-            device=device,
-            checkpoint_path=(
-                run_root
-                / "best_checkpoint.pt"
-            ),
-        )
-    )
-
-    training_seconds = (
-        time.perf_counter()
-        - training_start
-    )
+    training_seconds = time.perf_counter() - training_start
 
     print()
-    print(
-        "Training result:"
-    )
+    print("Training result:")
 
     print(
         json.dumps(
@@ -571,53 +412,19 @@ def run_seed(
     )
 
     protocol = {
-        "protocol": (
-            "CARSBench_cross_simulator_"
-            "fingerprint_source_v1"
-        ),
-
-        "source_domain": (
-            "A_typical"
-        ),
-
-        "source_training_samples": (
-            TRAIN_SIZE
-        ),
-
-        "source_validation_samples": (
-            VALIDATION_SIZE
-        ),
-
-        "model_seed": int(
-            seed
-        ),
-
-        "spectral_window": (
-            "fingerprint"
-        ),
-
-        "spectral_min_cm1": float(
-            fingerprint_axis[0]
-        ),
-
-        "spectral_max_cm1": float(
-            fingerprint_axis[-1]
-        ),
-
-        "spectral_points": int(
-            len(
-                fingerprint_axis
-            )
-        ),
-
+        "protocol": ("CARSBench_cross_simulator_" "fingerprint_source_v1"),
+        "source_domain": ("A_typical"),
+        "source_training_samples": (TRAIN_SIZE),
+        "source_validation_samples": (VALIDATION_SIZE),
+        "model_seed": int(seed),
+        "spectral_window": ("fingerprint"),
+        "spectral_min_cm1": float(fingerprint_axis[0]),
+        "spectral_max_cm1": float(fingerprint_axis[-1]),
+        "spectral_points": int(len(fingerprint_axis)),
         "crimson_training_samples": 0,
-
         "crimson_validation_samples": 0,
-
         "crimson_normalization_samples": 0,
-
         "crimson_used_for_model_selection": False,
-
         "notes": [
             (
                 "Training data are the same deterministic "
@@ -628,14 +435,8 @@ def run_seed(
                 "Validation data are the same deterministic "
                 "A_typical 100000-104999 source samples."
             ),
-            (
-                "Only the predefined 400-1800 cm^-1 "
-                "fingerprint region is retained."
-            ),
-            (
-                "CRIMSON is reserved exclusively for "
-                "zero-shot external evaluation."
-            ),
+            ("Only the predefined 400-1800 cm^-1 " "fingerprint region is retained."),
+            ("CRIMSON is reserved exclusively for " "zero-shot external evaluation."),
         ],
     }
 
@@ -661,11 +462,10 @@ def run_seed(
 # Main
 # ============================================================
 
+
 def main():
 
-    parser = (
-        argparse.ArgumentParser()
-    )
+    parser = argparse.ArgumentParser()
 
     parser.add_argument(
         "--device",
@@ -683,67 +483,43 @@ def main():
         type=int,
         choices=MODEL_SEEDS,
         default=None,
-        help=(
-            "Run one model seed. "
-            "If omitted, run all three."
-        ),
+        help=("Run one model seed. " "If omitted, run all three."),
     )
 
     args = parser.parse_args()
 
     print("=" * 72)
-    print(
-        "CARSBENCH MATCHED "
-        "FINGERPRINT SOURCE TRAINING"
-    )
+    print("CARSBENCH MATCHED " "FINGERPRINT SOURCE TRAINING")
     print("=" * 72)
 
     # --------------------------------------------------------
     # Use script 08 as the authoritative source-data protocol
     # --------------------------------------------------------
 
-    acquisition_protocol = (
-        load_acquisition_protocol()
-    )
+    acquisition_protocol = load_acquisition_protocol()
 
     print()
-    print(
-        "Using acquisition data protocol:"
-    )
-    print(
-        SCRIPT08_PATH
-    )
+    print("Using acquisition data protocol:")
+    print(SCRIPT08_PATH)
 
     # This will reuse the data if already available.
     # It regenerates only the deterministic source data
     # if they are missing.
-    train_path = (
-        acquisition_protocol.ensure_train_pool(
-            force=False,
-        )
+    train_path = acquisition_protocol.ensure_train_pool(
+        force=False,
     )
 
-    validation_path = (
-        acquisition_protocol.ensure_validation(
-            force=False,
-        )
+    validation_path = acquisition_protocol.ensure_validation(
+        force=False,
     )
 
     print()
-    print(
-        "Source training path:"
-    )
-    print(
-        train_path
-    )
+    print("Source training path:")
+    print(train_path)
 
     print()
-    print(
-        "Source validation path:"
-    )
-    print(
-        validation_path
-    )
+    print("Source validation path:")
+    print(validation_path)
 
     # --------------------------------------------------------
     # Check exact sample ranges
@@ -782,52 +558,28 @@ def main():
     # Create deterministic views
     # --------------------------------------------------------
 
-    train_dataset = (
-        FingerprintDataset(
-            train_path,
-            fingerprint_mask,
-        )
+    train_dataset = FingerprintDataset(
+        train_path,
+        fingerprint_mask,
     )
 
-    validation_dataset = (
-        FingerprintDataset(
-            validation_path,
-            fingerprint_mask,
-        )
+    validation_dataset = FingerprintDataset(
+        validation_path,
+        fingerprint_mask,
     )
 
-    if (
-        len(train_dataset)
-        != TRAIN_SIZE
-    ):
-        raise RuntimeError(
-            "Incorrect source training size: "
-            f"{len(train_dataset)}"
-        )
+    if len(train_dataset) != TRAIN_SIZE:
+        raise RuntimeError("Incorrect source training size: " f"{len(train_dataset)}")
 
-    if (
-        len(validation_dataset)
-        != VALIDATION_SIZE
-    ):
-        raise RuntimeError(
-            "Incorrect validation size: "
-            f"{len(validation_dataset)}"
-        )
+    if len(validation_dataset) != VALIDATION_SIZE:
+        raise RuntimeError("Incorrect validation size: " f"{len(validation_dataset)}")
 
     # Representative structural checks.
-    train_first = (
-        train_dataset[0]
-    )
+    train_first = train_dataset[0]
 
-    train_last = (
-        train_dataset[
-            TRAIN_SIZE - 1
-        ]
-    )
+    train_last = train_dataset[TRAIN_SIZE - 1]
 
-    validation_first = (
-        validation_dataset[0]
-    )
+    validation_first = validation_dataset[0]
 
     checks = [
         (
@@ -846,90 +598,42 @@ def main():
 
     for name, item in checks:
 
-        if (
-            item[
-                "spectrum"
-            ].shape
-            != (512,)
-        ):
+        if item["spectrum"].shape != (512,):
             raise RuntimeError(
-                f"{name}: invalid "
-                "spectrum shape "
-                f"{item['spectrum'].shape}"
+                f"{name}: invalid " "spectrum shape " f"{item['spectrum'].shape}"
             )
 
-        if (
-            item[
-                "observation_mask"
-            ].shape
-            != (512,)
-        ):
+        if item["observation_mask"].shape != (512,):
+            raise RuntimeError(f"{name}: invalid " "mask shape.")
+
+        if item["target"].shape != (1, 512):
             raise RuntimeError(
-                f"{name}: invalid "
-                "mask shape."
+                f"{name}: invalid " "target shape " f"{item['target'].shape}"
             )
 
-        if (
-            item[
-                "target"
-            ].shape
-            != (1, 512)
-        ):
-            raise RuntimeError(
-                f"{name}: invalid "
-                "target shape "
-                f"{item['target'].shape}"
-            )
-
-        if (
-            item[
-                "axis"
-            ].shape
-            != (512,)
-        ):
-            raise RuntimeError(
-                f"{name}: invalid "
-                "axis shape."
-            )
+        if item["axis"].shape != (512,):
+            raise RuntimeError(f"{name}: invalid " "axis shape.")
 
     print()
-    print(
-        "Dataset structural checks: PASS"
-    )
+    print("Dataset structural checks: PASS")
 
     print(
         "Training sample indices:",
-        int(
-            train_first[
-                "sample_index"
-            ]
-        ),
+        int(train_first["sample_index"]),
         "to",
-        int(
-            train_last[
-                "sample_index"
-            ]
-        ),
+        int(train_last["sample_index"]),
     )
 
     print(
         "Validation begins at:",
-        int(
-            validation_first[
-                "sample_index"
-            ]
-        ),
+        int(validation_first["sample_index"]),
     )
 
     # --------------------------------------------------------
     # Device
     # --------------------------------------------------------
 
-    device = (
-        select_device(
-            args.device
-        )
-    )
+    device = select_device(args.device)
 
     print()
     print(
@@ -946,11 +650,7 @@ def main():
     # Seeds
     # --------------------------------------------------------
 
-    seeds = (
-        [args.seed]
-        if args.seed is not None
-        else MODEL_SEEDS
-    )
+    seeds = [args.seed] if args.seed is not None else MODEL_SEEDS
 
     for seed in seeds:
         run_seed(
@@ -963,10 +663,7 @@ def main():
 
     print()
     print("=" * 72)
-    print(
-        "FINGERPRINT SOURCE "
-        "TRAINING COMPLETE"
-    )
+    print("FINGERPRINT SOURCE " "TRAINING COMPLETE")
     print("=" * 72)
 
 

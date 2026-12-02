@@ -6,12 +6,10 @@ from typing import Any, Mapping, Optional
 
 import numpy as np
 
+from CARSBench.utils.mappings import merge_nested_dicts
 from CARSBench.utils.random import make_rng
 
 from .base import DomainConfig, DomainSpec
-
-
-from CARSBench.utils.mappings import merge_nested_dicts
 
 
 def _sample_truncated_lognormal(
@@ -48,44 +46,28 @@ def _sample_truncated_lognormal(
 
             low <= value <= high
     """
-    mean = float(
-        obj["mean"]
-    )
+    mean = float(obj["mean"])
 
-    sigma = float(
-        obj["sigma"]
-    )
+    sigma = float(obj["sigma"])
 
-    low = float(
-        obj["low"]
-    )
+    low = float(obj["low"])
 
-    high = float(
-        obj["high"]
-    )
+    high = float(obj["high"])
 
     if sigma <= 0.0:
-        raise ValueError(
-            "truncated_lognormal sigma must be positive."
-        )
+        raise ValueError("truncated_lognormal sigma must be positive.")
 
     if low <= 0.0:
-        raise ValueError(
-            "truncated_lognormal low must be positive."
-        )
+        raise ValueError("truncated_lognormal low must be positive.")
 
     if high <= low:
-        raise ValueError(
-            "truncated_lognormal high must be greater than low."
-        )
+        raise ValueError("truncated_lognormal high must be greater than low.")
 
     # Rejection sampling is efficient for the CARSBench reference
     # distribution because the retained probability mass is >99.9%.
     max_attempts = 100_000
 
-    for _ in range(
-        max_attempts
-    ):
+    for _ in range(max_attempts):
         value = float(
             rng.lognormal(
                 mean=mean,
@@ -93,9 +75,7 @@ def _sample_truncated_lognormal(
             )
         )
 
-        if (
-            low <= value <= high
-        ):
+        if low <= value <= high:
             return value
 
     raise RuntimeError(
@@ -128,9 +108,7 @@ def _sample_value(
         Mapping,
     ):
         if "dist" in obj:
-            dist_name = str(
-                obj["dist"]
-            )
+            dist_name = str(obj["dist"])
 
             if dist_name == "uniform":
                 return float(
@@ -141,23 +119,15 @@ def _sample_value(
                 )
 
             if dist_name == "log_uniform":
-                low = float(
-                    obj["low"]
-                )
+                low = float(obj["low"])
 
-                high = float(
-                    obj["high"]
-                )
+                high = float(obj["high"])
 
                 if low <= 0.0:
-                    raise ValueError(
-                        "log_uniform low must be positive."
-                    )
+                    raise ValueError("log_uniform low must be positive.")
 
                 if high <= low:
-                    raise ValueError(
-                        "log_uniform high must be greater than low."
-                    )
+                    raise ValueError("log_uniform high must be greater than low.")
 
                 return float(
                     np.exp(
@@ -177,9 +147,7 @@ def _sample_value(
                 )
 
             if dist_name == "choice":
-                values = obj[
-                    "values"
-                ]
+                values = obj["values"]
 
                 idx = int(
                     rng.integers(
@@ -188,14 +156,10 @@ def _sample_value(
                     )
                 )
 
-                return copy.deepcopy(
-                    values[idx]
-                )
+                return copy.deepcopy(values[idx])
 
             if dist_name == "categorical":
-                values = obj[
-                    "values"
-                ]
+                values = obj["values"]
 
                 probs = obj.get(
                     "p",
@@ -209,9 +173,7 @@ def _sample_value(
                     )
                 )
 
-                return copy.deepcopy(
-                    values[idx]
-                )
+                return copy.deepcopy(values[idx])
 
             if dist_name == "normal":
                 return float(
@@ -235,10 +197,7 @@ def _sample_value(
                     rng=rng,
                 )
 
-            raise ValueError(
-                f"Unsupported distribution type: "
-                f"{dist_name!r}"
-            )
+            raise ValueError(f"Unsupported distribution type: " f"{dist_name!r}")
 
         return {
             key: _sample_value(
@@ -272,9 +231,7 @@ def _sample_value(
             for value in obj
         )
 
-    return copy.deepcopy(
-        obj
-    )
+    return copy.deepcopy(obj)
 
 
 @dataclass
@@ -290,26 +247,16 @@ class DomainSampler:
     def __post_init__(
         self,
     ) -> None:
-        self._rng = make_rng(
-            self.seed
-        )
+        self._rng = make_rng(self.seed)
 
     def resolve(
         self,
         domain: DomainConfig,
         seed: Optional[int] = None,
     ) -> DomainSpec:
-        rng = (
-            make_rng(seed)
-            if seed is not None
-            else self._rng
-        )
+        rng = make_rng(seed) if seed is not None else self._rng
 
-        resolved_seed = (
-            seed
-            if seed is not None
-            else self.seed
-        )
+        resolved_seed = seed if seed is not None else self.seed
 
         merged = merge_nested_dicts(
             self.base_defaults,
@@ -330,47 +277,27 @@ class DomainSampler:
     def resolve_many(
         self,
         domains: list[DomainConfig],
-        seeds: Optional[
-            list[int]
-        ] = None,
+        seeds: Optional[list[int]] = None,
     ) -> list[DomainSpec]:
-        if (
-            seeds is not None
-            and len(seeds) != len(domains)
-        ):
-            raise ValueError(
-                "If provided, `seeds` must match "
-                "`domains` length."
-            )
+        if seeds is not None and len(seeds) != len(domains):
+            raise ValueError("If provided, `seeds` must match " "`domains` length.")
 
-        specs: list[
-            DomainSpec
-        ] = []
+        specs: list[DomainSpec] = []
 
-        for i, domain in enumerate(
-            domains
-        ):
+        for i, domain in enumerate(domains):
             spec = self.resolve(
                 domain=domain,
-                seed=(
-                    None
-                    if seeds is None
-                    else seeds[i]
-                ),
+                seed=(None if seeds is None else seeds[i]),
             )
 
-            specs.append(
-                spec
-            )
+            specs.append(spec)
 
         return specs
 
     def resolve_with_overrides(
         self,
         domain: DomainConfig,
-        section_overrides: Optional[
-            Mapping[str, Any]
-        ] = None,
+        section_overrides: Optional[Mapping[str, Any]] = None,
         seed: Optional[int] = None,
     ) -> DomainSpec:
         """
@@ -382,14 +309,10 @@ class DomainSampler:
             seed=seed,
         )
 
-        resolved = copy.deepcopy(
-            spec.resolved
-        )
+        resolved = copy.deepcopy(spec.resolved)
 
         if section_overrides is not None:
-            for key, value in (
-                section_overrides.items()
-            ):
+            for key, value in section_overrides.items():
                 if (
                     key in resolved
                     and isinstance(
@@ -401,36 +324,20 @@ class DomainSampler:
                         Mapping,
                     )
                 ):
-                    merged_section = copy.deepcopy(
-                        resolved[key]
-                    )
+                    merged_section = copy.deepcopy(resolved[key])
 
                     for (
                         subkey,
                         subvalue,
                     ) in value.items():
-                        merged_section[
-                            subkey
-                        ] = copy.deepcopy(
-                            subvalue
-                        )
+                        merged_section[subkey] = copy.deepcopy(subvalue)
 
-                    resolved[
-                        key
-                    ] = merged_section
+                    resolved[key] = merged_section
 
                 else:
-                    resolved[
-                        key
-                    ] = copy.deepcopy(
-                        value
-                    )
+                    resolved[key] = copy.deepcopy(value)
 
-        resolved_seed = (
-            seed
-            if seed is not None
-            else self.seed
-        )
+        resolved_seed = seed if seed is not None else self.seed
 
         return DomainSpec(
             config=domain,

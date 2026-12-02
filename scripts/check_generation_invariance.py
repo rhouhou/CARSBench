@@ -8,35 +8,17 @@ from pathlib import Path
 
 import numpy as np
 
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-GENERATOR = (
-    REPO_ROOT
-    / "scripts"
-    / "01_generate_full_dataset.py"
-)
+GENERATOR = REPO_ROOT / "scripts" / "01_generate_full_dataset.py"
 
-ROOT = (
-    REPO_ROOT
-    / "data"
-    / "generation_invariance_check"
-)
+ROOT = REPO_ROOT / "data" / "generation_invariance_check"
 
-BASELINE_ROOT = (
-    ROOT
-    / "baseline"
-)
+BASELINE_ROOT = ROOT / "baseline"
 
-CHUNK_VARIANT_ROOT = (
-    ROOT
-    / "chunk_variant"
-)
+CHUNK_VARIANT_ROOT = ROOT / "chunk_variant"
 
-ORDER_VARIANT_ROOT = (
-    ROOT
-    / "order_variant"
-)
+ORDER_VARIANT_ROOT = ROOT / "order_variant"
 
 
 DOMAINS = [
@@ -125,21 +107,12 @@ def load_domain_arrays(
     """
     Reconstruct a complete domain from its chunked NPZ files.
     """
-    batch_dir = (
-        domain_root
-        / "batches"
-    )
+    batch_dir = domain_root / "batches"
 
-    files = sorted(
-        batch_dir.glob(
-            "batch_*.npz"
-        )
-    )
+    files = sorted(batch_dir.glob("batch_*.npz"))
 
     if not files:
-        raise FileNotFoundError(
-            f"No batches found in {batch_dir}"
-        )
+        raise FileNotFoundError(f"No batches found in {batch_dir}")
 
     collected: dict[
         str,
@@ -158,19 +131,14 @@ def load_domain_arrays(
                 collected.setdefault(
                     key,
                     [],
-                ).append(
-                    np.asarray(
-                        data[key]
-                    )
-                )
+                ).append(np.asarray(data[key]))
 
     return {
         key: np.concatenate(
             arrays,
             axis=0,
         )
-        for key, arrays
-        in collected.items()
+        for key, arrays in collected.items()
     }
 
 
@@ -180,16 +148,10 @@ def load_metadata(
     """
     Read per-sample JSONL metadata.
     """
-    path = (
-        domain_root
-        / "metadata"
-        / "metadata.jsonl"
-    )
+    path = domain_root / "metadata" / "metadata.jsonl"
 
     if not path.exists():
-        raise FileNotFoundError(
-            f"Metadata file not found: {path}"
-        )
+        raise FileNotFoundError(f"Metadata file not found: {path}")
 
     rows = []
 
@@ -203,11 +165,7 @@ def load_metadata(
             if not line:
                 continue
 
-            rows.append(
-                json.loads(
-                    line
-                )
-            )
+            rows.append(json.loads(line))
 
     return rows
 
@@ -221,57 +179,31 @@ def compare_arrays(
     """
     Require exact equality of all saved scientific arrays.
     """
-    reference = load_domain_arrays(
-        reference_root
-        / domain_name
+    reference = load_domain_arrays(reference_root / domain_name)
+
+    candidate = load_domain_arrays(candidate_root / domain_name)
+
+    reference_keys = set(reference.keys())
+
+    candidate_keys = set(candidate.keys())
+
+    assert reference_keys == candidate_keys, (
+        f"{domain_name}: saved array keys differ " f"during {comparison_name}."
     )
 
-    candidate = load_domain_arrays(
-        candidate_root
-        / domain_name
-    )
+    for key in sorted(reference_keys):
+        a = reference[key]
 
-    reference_keys = set(
-        reference.keys()
-    )
+        b = candidate[key]
 
-    candidate_keys = set(
-        candidate.keys()
-    )
-
-    assert (
-        reference_keys
-        == candidate_keys
-    ), (
-        f"{domain_name}: saved array keys differ "
-        f"during {comparison_name}."
-    )
-
-    for key in sorted(
-        reference_keys
-    ):
-        a = reference[
-            key
-        ]
-
-        b = candidate[
-            key
-        ]
-
-        assert (
-            a.shape
-            == b.shape
-        ), (
+        assert a.shape == b.shape, (
             f"{domain_name}/{key}: "
             f"shape mismatch during "
             f"{comparison_name}: "
             f"{a.shape} != {b.shape}"
         )
 
-        assert (
-            a.dtype
-            == b.dtype
-        ), (
+        assert a.dtype == b.dtype, (
             f"{domain_name}/{key}: "
             f"dtype mismatch during "
             f"{comparison_name}: "
@@ -287,20 +219,9 @@ def compare_arrays(
                 a.dtype,
                 np.number,
             ):
-                difference = np.abs(
-                    a.astype(
-                        np.float64
-                    )
-                    - b.astype(
-                        np.float64
-                    )
-                )
+                difference = np.abs(a.astype(np.float64) - b.astype(np.float64))
 
-                max_difference = float(
-                    np.nanmax(
-                        difference
-                    )
-                )
+                max_difference = float(np.nanmax(difference))
             else:
                 max_difference = None
 
@@ -325,25 +246,13 @@ def compare_metadata(
     chunk_size is itself recorded in the manifest and therefore must
     differ between chunk-size experiments.
     """
-    reference = load_metadata(
-        reference_root
-        / domain_name
-    )
+    reference = load_metadata(reference_root / domain_name)
 
-    candidate = load_metadata(
-        candidate_root
-        / domain_name
-    )
+    candidate = load_metadata(candidate_root / domain_name)
 
-    assert (
-        len(reference)
-        == SAMPLES_PER_DOMAIN
-    )
+    assert len(reference) == SAMPLES_PER_DOMAIN
 
-    assert (
-        len(candidate)
-        == SAMPLES_PER_DOMAIN
-    )
+    assert len(candidate) == SAMPLES_PER_DOMAIN
 
     if reference != candidate:
         for index, (
@@ -363,8 +272,7 @@ def compare_metadata(
                 )
 
         raise AssertionError(
-            f"{domain_name}: metadata differs during "
-            f"{comparison_name}."
+            f"{domain_name}: metadata differs during " f"{comparison_name}."
         )
 
 
@@ -375,9 +283,7 @@ def compare_generation(
 ) -> None:
     print()
     print("=" * 72)
-    print(
-        comparison_name.upper()
-    )
+    print(comparison_name.upper())
     print("=" * 72)
 
     for domain_name in DOMAINS:
@@ -395,9 +301,7 @@ def compare_generation(
             comparison_name=comparison_name,
         )
 
-        print(
-            f"{domain_name}: PASS"
-        )
+        print(f"{domain_name}: PASS")
 
 
 def check_sample_counts(
@@ -408,40 +312,24 @@ def check_sample_counts(
     number of samples.
     """
     for domain_name in DOMAINS:
-        arrays = load_domain_arrays(
-            root
-            / domain_name
-        )
+        arrays = load_domain_arrays(root / domain_name)
 
         if "spectrum" not in arrays:
-            raise KeyError(
-                f"{domain_name}: spectrum array missing."
-            )
+            raise KeyError(f"{domain_name}: spectrum array missing.")
 
-        assert (
-            arrays[
-                "spectrum"
-            ].shape[
-                0
-            ]
-            == SAMPLES_PER_DOMAIN
-        )
+        assert arrays["spectrum"].shape[0] == SAMPLES_PER_DOMAIN
 
 
 def main() -> None:
     if not GENERATOR.exists():
-        raise FileNotFoundError(
-            f"Generator not found: {GENERATOR}"
-        )
+        raise FileNotFoundError(f"Generator not found: {GENERATOR}")
 
     # ---------------------------------------------------------
     # Start from clean directories
     # ---------------------------------------------------------
 
     if ROOT.exists():
-        shutil.rmtree(
-            ROOT
-        )
+        shutil.rmtree(ROOT)
 
     ROOT.mkdir(
         parents=True,
@@ -475,28 +363,18 @@ def main() -> None:
     run_generation(
         output_root=ORDER_VARIANT_ROOT,
         chunk_size=BASELINE_CHUNK_SIZE,
-        domains=list(
-            reversed(
-                DOMAINS
-            )
-        ),
+        domains=list(reversed(DOMAINS)),
     )
 
     # ---------------------------------------------------------
     # Basic reconstruction checks
     # ---------------------------------------------------------
 
-    check_sample_counts(
-        BASELINE_ROOT
-    )
+    check_sample_counts(BASELINE_ROOT)
 
-    check_sample_counts(
-        CHUNK_VARIANT_ROOT
-    )
+    check_sample_counts(CHUNK_VARIANT_ROOT)
 
-    check_sample_counts(
-        ORDER_VARIANT_ROOT
-    )
+    check_sample_counts(ORDER_VARIANT_ROOT)
 
     # ---------------------------------------------------------
     # Exact comparisons
@@ -505,46 +383,30 @@ def main() -> None:
     compare_generation(
         reference_root=BASELINE_ROOT,
         candidate_root=CHUNK_VARIANT_ROOT,
-        comparison_name=(
-            "chunk-size invariance"
-        ),
+        comparison_name=("chunk-size invariance"),
     )
 
     compare_generation(
         reference_root=BASELINE_ROOT,
         candidate_root=ORDER_VARIANT_ROOT,
-        comparison_name=(
-            "domain-order invariance"
-        ),
+        comparison_name=("domain-order invariance"),
     )
 
     print()
     print("=" * 72)
-    print(
-        "GENERATION INVARIANCE VALIDATION PASSED"
-    )
+    print("GENERATION INVARIANCE VALIDATION PASSED")
     print("=" * 72)
 
     print()
-    print(
-        "Verified:"
-    )
+    print("Verified:")
 
-    print(
-        "  - exact saved-array equality across chunk sizes"
-    )
+    print("  - exact saved-array equality across chunk sizes")
 
-    print(
-        "  - exact per-sample metadata equality across chunk sizes"
-    )
+    print("  - exact per-sample metadata equality across chunk sizes")
 
-    print(
-        "  - exact saved-array equality across domain orders"
-    )
+    print("  - exact saved-array equality across domain orders")
 
-    print(
-        "  - exact per-sample metadata equality across domain orders"
-    )
+    print("  - exact per-sample metadata equality across domain orders")
 
 
 if __name__ == "__main__":

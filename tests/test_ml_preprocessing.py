@@ -16,14 +16,10 @@ def make_stats() -> NormalizationStats:
     return NormalizationStats(
         spectrum_mean=10.0,
         spectrum_std=2.0,
-
         target_mean=5.0,
         target_std=4.0,
-
         num_samples=10,
-
         num_observed_spectrum_values=100,
-
         num_target_values=100,
     )
 
@@ -93,12 +89,7 @@ def test_missing_spectrum_coordinates_remain_zero():
         stats,
     )
 
-    assert (
-        result[
-            1
-        ]
-        == 0.0
-    )
+    assert result[1] == 0.0
 
 
 def test_target_roundtrip():
@@ -173,7 +164,6 @@ def test_prepare_model_item_shape():
             ],
             dtype=np.float32,
         ),
-
         "observation_mask": np.array(
             [
                 1.0,
@@ -182,7 +172,6 @@ def test_prepare_model_item_shape():
             ],
             dtype=np.float32,
         ),
-
         "target": np.array(
             [
                 [
@@ -193,7 +182,6 @@ def test_prepare_model_item_shape():
             ],
             dtype=np.float32,
         ),
-
         "axis": np.array(
             [
                 400.0,
@@ -202,7 +190,6 @@ def test_prepare_model_item_shape():
             ],
             dtype=np.float32,
         ),
-
         "dataset_index": 0,
         "sample_index": 100000,
         "domain_name": "A_typical",
@@ -213,35 +200,19 @@ def test_prepare_model_item_shape():
         stats,
     )
 
-    assert (
-        item[
-            "input"
-        ].shape
-        == (
-            2,
-            3,
-        )
+    assert item["input"].shape == (
+        2,
+        3,
     )
 
-    assert (
-        item[
-            "target"
-        ].shape
-        == (
-            1,
-            3,
-        )
+    assert item["target"].shape == (
+        1,
+        3,
     )
 
     assert np.array_equal(
-        item[
-            "input"
-        ][
-            1
-        ],
-        raw[
-            "observation_mask"
-        ],
+        item["input"][1],
+        raw["observation_mask"],
     )
 
 
@@ -268,16 +239,11 @@ def test_prepare_model_item_preserves_raw_target():
             ],
             dtype=np.float32,
         ),
-
         "observation_mask": np.ones(
             3,
             dtype=np.float32,
         ),
-
-        "target": (
-            raw_target
-        ),
-
+        "target": (raw_target),
         "axis": np.array(
             [
                 400.0,
@@ -286,7 +252,6 @@ def test_prepare_model_item_preserves_raw_target():
             ],
             dtype=np.float32,
         ),
-
         "dataset_index": 0,
         "sample_index": 0,
         "domain_name": "A_typical",
@@ -298,9 +263,7 @@ def test_prepare_model_item_preserves_raw_target():
     )
 
     assert np.array_equal(
-        result[
-            "raw_target"
-        ],
+        result["raw_target"],
         raw_target,
     )
 
@@ -308,9 +271,7 @@ def test_prepare_model_item_preserves_raw_target():
 def test_invalid_spectrum_mask_shapes_raise():
     stats = make_stats()
 
-    with pytest.raises(
-        ValueError
-    ):
+    with pytest.raises(ValueError):
         normalize_spectrum(
             np.ones(
                 4,
@@ -325,9 +286,7 @@ def test_invalid_spectrum_mask_shapes_raise():
 
 
 def test_zero_standard_deviation_is_rejected():
-    with pytest.raises(
-        ValueError
-    ):
+    with pytest.raises(ValueError):
         NormalizationStats(
             spectrum_mean=0.0,
             spectrum_std=0.0,
@@ -342,13 +301,6 @@ def test_zero_standard_deviation_is_rejected():
 def test_stats_dictionary_roundtrip():
     stats = make_stats()
 
-    restored = (
-        NormalizationStats.from_dict(
-            stats.to_dict()
-        )
-    )
+    restored = NormalizationStats.from_dict(stats.to_dict())
 
-    assert (
-        restored
-        == stats
-    )
+    assert restored == stats

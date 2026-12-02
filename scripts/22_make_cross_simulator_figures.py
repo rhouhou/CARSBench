@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import json
@@ -6,7 +5,6 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -18,12 +16,7 @@ RESULT_PATH = (
     / "cross_simulator_multiseed_evaluation.json"
 )
 
-OUTPUT_ROOT = (
-    ROOT
-    / "results"
-    / "cross_simulator"
-    / "figures"
-)
+OUTPUT_ROOT = ROOT / "results" / "cross_simulator" / "figures"
 
 MODEL_SEEDS = [
     101,
@@ -41,17 +34,13 @@ EXTERNAL_SEEDS = [
 def load_results():
 
     if not RESULT_PATH.exists():
-        raise FileNotFoundError(
-            RESULT_PATH
-        )
+        raise FileNotFoundError(RESULT_PATH)
 
     with RESULT_PATH.open(
         "r",
         encoding="utf-8",
     ) as handle:
-        return json.load(
-            handle
-        )
+        return json.load(handle)
 
 
 def save_figure(
@@ -64,15 +53,9 @@ def save_figure(
         exist_ok=True,
     )
 
-    png = (
-        OUTPUT_ROOT
-        / f"{name}.png"
-    )
+    png = OUTPUT_ROOT / f"{name}.png"
 
-    pdf = (
-        OUTPUT_ROOT
-        / f"{name}.pdf"
-    )
+    pdf = OUTPUT_ROOT / f"{name}.pdf"
 
     fig.savefig(
         png,
@@ -85,9 +68,7 @@ def save_figure(
         bbox_inches="tight",
     )
 
-    plt.close(
-        fig
-    )
+    plt.close(fig)
 
     print(
         "Saved:",
@@ -127,31 +108,15 @@ def figure_external_seed_consistency(
 
         for external_seed in EXTERNAL_SEEDS:
 
-            summary = (
-                result[
-                    "external_seed_summary"
-                ][
-                    str(external_seed)
-                ][
-                    metric
-                ]
-            )
+            summary = result["external_seed_summary"][str(external_seed)][metric]
 
-            means.append(
-                summary["mean"]
-            )
+            means.append(summary["mean"])
 
-            model_stds.append(
-                summary["std"]
-            )
+            model_stds.append(summary["std"])
 
-        fig, ax = plt.subplots(
-            figsize=(6.5, 4.5)
-        )
+        fig, ax = plt.subplots(figsize=(6.5, 4.5))
 
-        x = np.arange(
-            len(EXTERNAL_SEEDS)
-        )
+        x = np.arange(len(EXTERNAL_SEEDS))
 
         ax.errorbar(
             x,
@@ -162,29 +127,16 @@ def figure_external_seed_consistency(
             linewidth=1.5,
         )
 
-        ax.set_xticks(
-            x
-        )
+        ax.set_xticks(x)
 
-        ax.set_xticklabels(
-            [
-                str(seed)
-                for seed
-                in EXTERNAL_SEEDS
-            ]
-        )
+        ax.set_xticklabels([str(seed) for seed in EXTERNAL_SEEDS])
 
-        ax.set_xlabel(
-            "CRIMSON generation seed"
-        )
+        ax.set_xlabel("CRIMSON generation seed")
 
-        ax.set_ylabel(
-            ylabel
-        )
+        ax.set_ylabel(ylabel)
 
         ax.set_title(
-            "Cross-simulator performance "
-            "across independent CRIMSON datasets"
+            "Cross-simulator performance " "across independent CRIMSON datasets"
         )
 
         ax.grid(
@@ -227,31 +179,15 @@ def figure_model_seed_sensitivity(
 
         for model_seed in MODEL_SEEDS:
 
-            summary = (
-                result[
-                    "model_seed_summary"
-                ][
-                    str(model_seed)
-                ][
-                    metric
-                ]
-            )
+            summary = result["model_seed_summary"][str(model_seed)][metric]
 
-            means.append(
-                summary["mean"]
-            )
+            means.append(summary["mean"])
 
-            external_stds.append(
-                summary["std"]
-            )
+            external_stds.append(summary["std"])
 
-        fig, ax = plt.subplots(
-            figsize=(6.5, 4.5)
-        )
+        fig, ax = plt.subplots(figsize=(6.5, 4.5))
 
-        x = np.arange(
-            len(MODEL_SEEDS)
-        )
+        x = np.arange(len(MODEL_SEEDS))
 
         ax.errorbar(
             x,
@@ -262,30 +198,15 @@ def figure_model_seed_sensitivity(
             linewidth=1.5,
         )
 
-        ax.set_xticks(
-            x
-        )
+        ax.set_xticks(x)
 
-        ax.set_xticklabels(
-            [
-                str(seed)
-                for seed
-                in MODEL_SEEDS
-            ]
-        )
+        ax.set_xticklabels([str(seed) for seed in MODEL_SEEDS])
 
-        ax.set_xlabel(
-            "Model initialization seed"
-        )
+        ax.set_xlabel("Model initialization seed")
 
-        ax.set_ylabel(
-            ylabel
-        )
+        ax.set_ylabel(ylabel)
 
-        ax.set_title(
-            "Cross-simulator sensitivity "
-            "to model initialization"
-        )
+        ax.set_title("Cross-simulator sensitivity " "to model initialization")
 
         ax.grid(
             axis="y",
@@ -304,17 +225,9 @@ def figure_source_vs_external(
     result,
 ):
 
-    source = (
-        result[
-            "source_id_reference"
-        ]
-    )
+    source = result["source_id_reference"]
 
-    external = (
-        result[
-            "primary_external_sampling_summary"
-        ]
-    )
+    external = result["primary_external_sampling_summary"]
 
     metrics = [
         (
@@ -333,37 +246,15 @@ def figure_source_vs_external(
 
     for metric, ylabel in metrics:
 
-        source_value = (
-            source[
-                metric
-            ][
-                "mean_across_model_seeds"
-            ]
-        )
+        source_value = source[metric]["mean_across_model_seeds"]
 
-        external_value = (
-            external[
-                metric
-            ][
-                "mean"
-            ]
-        )
+        external_value = external[metric]["mean"]
 
-        external_std = (
-            external[
-                metric
-            ][
-                "std"
-            ]
-        )
+        external_std = external[metric]["std"]
 
-        fig, ax = plt.subplots(
-            figsize=(5.5, 4.5)
-        )
+        fig, ax = plt.subplots(figsize=(5.5, 4.5))
 
-        x = np.arange(
-            2
-        )
+        x = np.arange(2)
 
         ax.bar(
             x,
@@ -381,9 +272,7 @@ def figure_source_vs_external(
             capsize=4,
         )
 
-        ax.set_xticks(
-            x
-        )
+        ax.set_xticks(x)
 
         ax.set_xticklabels(
             [
@@ -392,13 +281,9 @@ def figure_source_vs_external(
             ]
         )
 
-        ax.set_ylabel(
-            ylabel
-        )
+        ax.set_ylabel(ylabel)
 
-        ax.set_title(
-            "Matched fingerprint-range transfer"
-        )
+        ax.set_title("Matched fingerprint-range transfer")
 
         ax.grid(
             axis="y",
@@ -417,63 +302,33 @@ def write_summary(
     result,
 ):
 
-    output = (
-        OUTPUT_ROOT
-        / "cross_simulator_publication_summary.txt"
-    )
+    output = OUTPUT_ROOT / "cross_simulator_publication_summary.txt"
 
-    primary = (
-        result[
-            "primary_external_sampling_summary"
-        ]
-    )
+    primary = result["primary_external_sampling_summary"]
 
-    degradation = (
-        result[
-            "cross_simulator_degradation"
-        ]
-    )
+    degradation = result["cross_simulator_degradation"]
 
     lines = []
 
-    lines.append(
-        "CARSBench cross-simulator experiment"
-    )
+    lines.append("CARSBench cross-simulator experiment")
 
-    lines.append(
-        "===================================="
-    )
+    lines.append("====================================")
 
     lines.append("")
 
-    lines.append(
-        "Protocol:"
-    )
+    lines.append("Protocol:")
 
-    lines.append(
-        "3 source model seeds × "
-        "3 independent CRIMSON generation seeds"
-    )
+    lines.append("3 source model seeds × " "3 independent CRIMSON generation seeds")
 
-    lines.append(
-        "5000 CRIMSON spectra per external seed"
-    )
+    lines.append("5000 CRIMSON spectra per external seed")
 
-    lines.append(
-        "Matched physical fingerprint range: "
-        "400–1798.63 cm^-1"
-    )
+    lines.append("Matched physical fingerprint range: " "400–1798.63 cm^-1")
 
-    lines.append(
-        "Strict zero-shot transfer; "
-        "source normalization only."
-    )
+    lines.append("Strict zero-shot transfer; " "source normalization only.")
 
     lines.append("")
 
-    lines.append(
-        "Primary results:"
-    )
+    lines.append("Primary results:")
 
     for metric in [
         "rmse",
@@ -484,11 +339,7 @@ def write_summary(
         "prediction_to_target_rms_ratio",
     ]:
 
-        summary = (
-            primary[
-                metric
-            ]
-        )
+        summary = primary[metric]
 
         lines.append(
             f"{metric}: "
@@ -499,9 +350,7 @@ def write_summary(
 
     lines.append("")
 
-    lines.append(
-        "Degradation vs matched source ID:"
-    )
+    lines.append("Degradation vs matched source ID:")
 
     for metric in [
         "rmse",
@@ -510,20 +359,14 @@ def write_summary(
         "nrmse_target_rms",
     ]:
 
-        lines.append(
-            f"{metric}: "
-            f"{degradation[metric]['ratio']:.3f}x"
-        )
+        lines.append(f"{metric}: " f"{degradation[metric]['ratio']:.3f}x")
 
     lines.append(
-        "Pearson absolute drop: "
-        f"{degradation['pearson']['absolute_drop']:.6f}"
+        "Pearson absolute drop: " f"{degradation['pearson']['absolute_drop']:.6f}"
     )
 
     lines.append("")
-    lines.append(
-        "Interpretation:"
-    )
+    lines.append("Interpretation:")
 
     lines.append(
         "The independently generated CRIMSON "
@@ -544,9 +387,7 @@ def write_summary(
     )
 
     output.write_text(
-        "\n".join(
-            lines
-        ),
+        "\n".join(lines),
         encoding="utf-8",
     )
 
@@ -558,36 +399,23 @@ def write_summary(
 
 def main():
 
-    result = (
-        load_results()
-    )
+    result = load_results()
 
     OUTPUT_ROOT.mkdir(
         parents=True,
         exist_ok=True,
     )
 
-    figure_external_seed_consistency(
-        result
-    )
+    figure_external_seed_consistency(result)
 
-    figure_model_seed_sensitivity(
-        result
-    )
+    figure_model_seed_sensitivity(result)
 
-    figure_source_vs_external(
-        result
-    )
+    figure_source_vs_external(result)
 
-    write_summary(
-        result
-    )
+    write_summary(result)
 
     print()
-    print(
-        "Cross-simulator publication "
-        "figures complete."
-    )
+    print("Cross-simulator publication " "figures complete.")
 
 
 if __name__ == "__main__":

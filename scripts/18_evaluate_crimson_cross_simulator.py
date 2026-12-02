@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import argparse
@@ -16,32 +15,17 @@ from CARSBench.ml import (
     ChunkedNPZDataset,
     select_device,
 )
-
 from CARSBench.ml.preprocessing import (
     NormalizationStats,
 )
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
-SCRIPT08_PATH = (
-    ROOT
-    / "scripts"
-    / "08_run_acquisition_scale_study.py"
-)
+SCRIPT08_PATH = ROOT / "scripts" / "08_run_acquisition_scale_study.py"
 
-SCRIPT17_PATH = (
-    ROOT
-    / "scripts"
-    / "17_train_fingerprint_source_models.py"
-)
+SCRIPT17_PATH = ROOT / "scripts" / "17_train_fingerprint_source_models.py"
 
-MODEL_ROOT = (
-    ROOT
-    / "results"
-    / "cross_simulator"
-    / "fingerprint_source"
-)
+MODEL_ROOT = ROOT / "results" / "cross_simulator" / "fingerprint_source"
 
 CRIMSON_PATH = (
     ROOT
@@ -51,18 +35,9 @@ CRIMSON_PATH = (
     / "crimson_case5b_n5000_seed42_carsbench_fingerprint.npz"
 )
 
-OUTPUT_ROOT = (
-    ROOT
-    / "results"
-    / "cross_simulator"
-    / "evaluation"
-)
+OUTPUT_ROOT = ROOT / "results" / "cross_simulator" / "evaluation"
 
-ID_DATA_ROOT = (
-    ROOT
-    / "data"
-    / "cross_simulator_id_test"
-)
+ID_DATA_ROOT = ROOT / "data" / "cross_simulator_id_test"
 
 MODEL_SEEDS = [
     101,
@@ -80,6 +55,7 @@ BATCH_SIZE = 256
 # Dynamic imports
 # ============================================================
 
+
 def load_module(
     path: Path,
     module_name: str,
@@ -92,21 +68,12 @@ def load_module(
         path,
     )
 
-    if (
-        spec is None
-        or spec.loader is None
-    ):
-        raise RuntimeError(
-            f"Could not import {path}"
-        )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not import {path}")
 
-    module = importlib.util.module_from_spec(
-        spec
-    )
+    module = importlib.util.module_from_spec(spec)
 
-    spec.loader.exec_module(
-        module
-    )
+    spec.loader.exec_module(module)
 
     return module
 
@@ -114,6 +81,7 @@ def load_module(
 # ============================================================
 # External adapted CRIMSON dataset
 # ============================================================
+
 
 class ExternalDataset:
 
@@ -146,44 +114,20 @@ class ExternalDataset:
             dtype=np.float32,
         )
 
-        if (
-            self.spectrum.shape
-            != self.target.shape
-        ):
-            raise ValueError(
-                "External spectrum/target shapes differ."
-            )
+        if self.spectrum.shape != self.target.shape:
+            raise ValueError("External spectrum/target shapes differ.")
 
-        if (
-            self.spectrum.shape
-            != self.mask.shape
-        ):
-            raise ValueError(
-                "External spectrum/mask shapes differ."
-            )
+        if self.spectrum.shape != self.mask.shape:
+            raise ValueError("External spectrum/mask shapes differ.")
 
-        if (
-            self.spectrum.shape[1]
-            != len(self.axis)
-        ):
-            raise ValueError(
-                "External spectral length "
-                "does not match axis."
-            )
+        if self.spectrum.shape[1] != len(self.axis):
+            raise ValueError("External spectral length " "does not match axis.")
 
-        if not np.all(
-            np.isfinite(self.spectrum)
-        ):
-            raise FloatingPointError(
-                "Non-finite external spectra."
-            )
+        if not np.all(np.isfinite(self.spectrum)):
+            raise FloatingPointError("Non-finite external spectra.")
 
-        if not np.all(
-            np.isfinite(self.target)
-        ):
-            raise FloatingPointError(
-                "Non-finite external targets."
-            )
+        if not np.all(np.isfinite(self.target)):
+            raise FloatingPointError("Non-finite external targets.")
 
     def __len__(
         self,
@@ -197,16 +141,11 @@ class ExternalDataset:
         return {
             "spectrum": self.spectrum[index],
             "observation_mask": self.mask[index],
-            "target": self.target[index][
-                np.newaxis,
-                :
-            ],
+            "target": self.target[index][np.newaxis, :],
             "axis": self.axis,
             "dataset_index": int(index),
             "sample_index": int(index),
-            "domain_name": (
-                "CRIMSON_cross_simulator"
-            ),
+            "domain_name": ("CRIMSON_cross_simulator"),
         }
 
 
@@ -214,37 +153,22 @@ class ExternalDataset:
 # ID test generation
 # ============================================================
 
+
 def valid_id_dataset(
     path: Path,
 ) -> bool:
 
     try:
-        dataset = ChunkedNPZDataset(
-            path
-        )
+        dataset = ChunkedNPZDataset(path)
 
         if len(dataset) != ID_SIZE:
             return False
 
-        first = int(
-            dataset[0][
-                "sample_index"
-            ]
-        )
+        first = int(dataset[0]["sample_index"])
 
-        last = int(
-            dataset[
-                ID_SIZE - 1
-            ][
-                "sample_index"
-            ]
-        )
+        last = int(dataset[ID_SIZE - 1]["sample_index"])
 
-        return (
-            first == ID_START
-            and last
-            == ID_START + ID_SIZE - 1
-        )
+        return first == ID_START and last == ID_START + ID_SIZE - 1
 
     except Exception:
         return False
@@ -254,34 +178,22 @@ def ensure_id_test(
     acquisition_protocol,
 ) -> Path:
 
-    path = (
-        ID_DATA_ROOT
-        / "A_typical"
-    )
+    path = ID_DATA_ROOT / "A_typical"
 
-    if valid_id_dataset(
-        path
-    ):
-        print(
-            "Reusing matched A_typical ID test."
-        )
+    if valid_id_dataset(path):
+        print("Reusing matched A_typical ID test.")
 
         return path
 
     if path.exists():
-        shutil.rmtree(
-            path
-        )
+        shutil.rmtree(path)
 
     ID_DATA_ROOT.mkdir(
         parents=True,
         exist_ok=True,
     )
 
-    print(
-        "Generating independent matched "
-        "A_typical ID test..."
-    )
+    print("Generating independent matched " "A_typical ID test...")
 
     acquisition_protocol.run_generator(
         output_root=ID_DATA_ROOT,
@@ -290,12 +202,8 @@ def ensure_id_test(
         start_index=ID_START,
     )
 
-    if not valid_id_dataset(
-        path
-    ):
-        raise RuntimeError(
-            "ID test generation failed."
-        )
+    if not valid_id_dataset(path):
+        raise RuntimeError("ID test generation failed.")
 
     return path
 
@@ -304,31 +212,23 @@ def ensure_id_test(
 # Model loading
 # ============================================================
 
+
 def load_normalization(
     run_root: Path,
 ) -> NormalizationStats:
 
-    path = (
-        run_root
-        / "normalization.json"
-    )
+    path = run_root / "normalization.json"
 
     if not path.exists():
-        raise FileNotFoundError(
-            path
-        )
+        raise FileNotFoundError(path)
 
     with path.open(
         "r",
         encoding="utf-8",
     ) as handle:
-        data = json.load(
-            handle
-        )
+        data = json.load(handle)
 
-    return NormalizationStats.from_dict(
-        data
-    )
+    return NormalizationStats.from_dict(data)
 
 
 def load_state_dict(
@@ -353,15 +253,10 @@ def load_model(
     device: torch.device,
 ):
 
-    model_path = (
-        run_root
-        / "model.pt"
-    )
+    model_path = run_root / "model.pt"
 
     if not model_path.exists():
-        raise FileNotFoundError(
-            model_path
-        )
+        raise FileNotFoundError(model_path)
 
     model = CARSBaselineCNN(
         in_channels=2,
@@ -370,17 +265,11 @@ def load_model(
         kernel_size=7,
     )
 
-    state = load_state_dict(
-        model_path
-    )
+    state = load_state_dict(model_path)
 
-    model.load_state_dict(
-        state
-    )
+    model.load_state_dict(state)
 
-    model.to(
-        device
-    )
+    model.to(device)
 
     model.eval()
 
@@ -391,6 +280,7 @@ def load_model(
 # Dataset preparation
 # ============================================================
 
+
 def collect_dataset_arrays(
     dataset,
 ):
@@ -399,9 +289,7 @@ def collect_dataset_arrays(
 
     first = dataset[0]
 
-    length = len(
-        first["spectrum"]
-    )
+    length = len(first["spectrum"])
 
     spectra = np.empty(
         (n, length),
@@ -443,9 +331,7 @@ def collect_dataset_arrays(
             rtol=0.0,
             atol=1.0e-5,
         ):
-            raise RuntimeError(
-                "Dataset axes differ between samples."
-            )
+            raise RuntimeError("Dataset axes differ between samples.")
 
         spectra[index] = np.asarray(
             item["spectrum"],
@@ -453,9 +339,7 @@ def collect_dataset_arrays(
         )
 
         masks[index] = np.asarray(
-            item[
-                "observation_mask"
-            ],
+            item["observation_mask"],
             dtype=np.float32,
         )
 
@@ -469,9 +353,7 @@ def collect_dataset_arrays(
 
         targets[index] = target
 
-        sample_indices[index] = int(
-            item["sample_index"]
-        )
+        sample_indices[index] = int(item["sample_index"])
 
     return {
         "axis": axis,
@@ -486,19 +368,14 @@ def collect_dataset_arrays(
 # Source normalization
 # ============================================================
 
+
 def normalized_inputs(
     spectra: np.ndarray,
     masks: np.ndarray,
     stats: NormalizationStats,
 ):
 
-    normalized = (
-        (
-            spectra
-            - stats.spectrum_mean
-        )
-        / stats.spectrum_std
-    ).astype(
+    normalized = ((spectra - stats.spectrum_mean) / stats.spectrum_std).astype(
         np.float32
     )
 
@@ -506,9 +383,7 @@ def normalized_inputs(
         masks > 0.5,
         normalized,
         0.0,
-    ).astype(
-        np.float32
-    )
+    ).astype(np.float32)
 
     inputs = np.stack(
         [
@@ -516,9 +391,7 @@ def normalized_inputs(
             masks,
         ],
         axis=1,
-    ).astype(
-        np.float32
-    )
+    ).astype(np.float32)
 
     return (
         inputs,
@@ -530,81 +403,52 @@ def normalized_inputs(
 # Input-shift diagnostic
 # ============================================================
 
+
 def input_shift_summary(
     normalized_spectra: np.ndarray,
     masks: np.ndarray,
 ):
 
-    values = normalized_spectra[
-        masks > 0.5
-    ].astype(
-        np.float64
-    )
+    values = normalized_spectra[masks > 0.5].astype(np.float64)
 
     return {
-        "count": int(
-            values.size
-        ),
-
-        "mean": float(
-            np.mean(values)
-        ),
-
-        "std": float(
-            np.std(values)
-        ),
-
-        "median": float(
-            np.median(values)
-        ),
-
+        "count": int(values.size),
+        "mean": float(np.mean(values)),
+        "std": float(np.std(values)),
+        "median": float(np.median(values)),
         "p01": float(
             np.percentile(
                 values,
                 1,
             )
         ),
-
         "p05": float(
             np.percentile(
                 values,
                 5,
             )
         ),
-
         "p95": float(
             np.percentile(
                 values,
                 95,
             )
         ),
-
         "p99": float(
             np.percentile(
                 values,
                 99,
             )
         ),
-
-        "fraction_abs_gt_3": float(
-            np.mean(
-                np.abs(values)
-                > 3.0
-            )
-        ),
-
-        "fraction_abs_gt_5": float(
-            np.mean(
-                np.abs(values)
-                > 5.0
-            )
-        ),
+        "fraction_abs_gt_3": float(np.mean(np.abs(values) > 3.0)),
+        "fraction_abs_gt_5": float(np.mean(np.abs(values) > 5.0)),
     }
 
 
 # ============================================================
 # Inference
 # ============================================================
+
 
 def predict(
     model,
@@ -635,51 +479,21 @@ def predict(
                 n,
             )
 
-            batch = torch.from_numpy(
-                inputs[
-                    start:end
-                ]
-            ).to(
+            batch = torch.from_numpy(inputs[start:end]).to(
                 device=device,
                 dtype=torch.float32,
             )
 
-            prediction_normalized = (
-                model(
-                    batch
-                )
-            )
+            prediction_normalized = model(batch)
 
-            prediction_normalized = (
-                prediction_normalized
-                .detach()
-                .cpu()
-                .numpy()
-            )
+            prediction_normalized = prediction_normalized.detach().cpu().numpy()
 
-            if (
-                prediction_normalized.ndim
-                == 3
-            ):
-                prediction_normalized = (
-                    prediction_normalized[
-                        :,
-                        0,
-                        :
-                    ]
-                )
+            if prediction_normalized.ndim == 3:
+                prediction_normalized = prediction_normalized[:, 0, :]
 
-            prediction = (
-                prediction_normalized
-                * stats.target_std
-                + stats.target_mean
-            )
+            prediction = prediction_normalized * stats.target_std + stats.target_mean
 
-            predictions[
-                start:end
-            ] = prediction.astype(
-                np.float32
-            )
+            predictions[start:end] = prediction.astype(np.float32)
 
     return predictions
 
@@ -687,6 +501,7 @@ def predict(
 # ============================================================
 # Metrics
 # ============================================================
+
 
 def compute_metrics(
     prediction: np.ndarray,
@@ -703,22 +518,17 @@ def compute_metrics(
         dtype=np.float64,
     )
 
-    difference = (
-        prediction
-        - target
-    )
+    difference = prediction - target
 
     rmse = np.sqrt(
         np.mean(
-            difference ** 2,
+            difference**2,
             axis=1,
         )
     )
 
     mae = np.mean(
-        np.abs(
-            difference
-        ),
+        np.abs(difference),
         axis=1,
     )
 
@@ -742,10 +552,7 @@ def compute_metrics(
         axis=1,
     )
 
-    denominator = (
-        prediction_norm
-        * target_norm
-    )
+    denominator = prediction_norm * target_norm
 
     cosine = np.full(
         len(target),
@@ -753,21 +560,9 @@ def compute_metrics(
         dtype=np.float64,
     )
 
-    valid_angle = (
-        denominator
-        > 1.0e-15
-    )
+    valid_angle = denominator > 1.0e-15
 
-    cosine[
-        valid_angle
-    ] = (
-        dot[
-            valid_angle
-        ]
-        / denominator[
-            valid_angle
-        ]
-    )
+    cosine[valid_angle] = dot[valid_angle] / denominator[valid_angle]
 
     cosine = np.clip(
         cosine,
@@ -775,48 +570,36 @@ def compute_metrics(
         1.0,
     )
 
-    spectral_angle = np.arccos(
-        cosine
-    )
+    spectral_angle = np.arccos(cosine)
 
     # --------------------------------------------------------
     # Pearson correlation:
     # insensitive to affine offset + positive scaling.
     # --------------------------------------------------------
 
-    pred_centered = (
-        prediction
-        - np.mean(
-            prediction,
-            axis=1,
-            keepdims=True,
-        )
+    pred_centered = prediction - np.mean(
+        prediction,
+        axis=1,
+        keepdims=True,
     )
 
-    target_centered = (
-        target
-        - np.mean(
-            target,
-            axis=1,
-            keepdims=True,
-        )
+    target_centered = target - np.mean(
+        target,
+        axis=1,
+        keepdims=True,
     )
 
     corr_num = np.sum(
-        pred_centered
-        * target_centered,
+        pred_centered * target_centered,
         axis=1,
     )
 
-    corr_den = (
-        np.linalg.norm(
-            pred_centered,
-            axis=1,
-        )
-        * np.linalg.norm(
-            target_centered,
-            axis=1,
-        )
+    corr_den = np.linalg.norm(
+        pred_centered,
+        axis=1,
+    ) * np.linalg.norm(
+        target_centered,
+        axis=1,
     )
 
     pearson = np.full(
@@ -825,21 +608,9 @@ def compute_metrics(
         dtype=np.float64,
     )
 
-    valid_corr = (
-        corr_den
-        > 1.0e-15
-    )
+    valid_corr = corr_den > 1.0e-15
 
-    pearson[
-        valid_corr
-    ] = (
-        corr_num[
-            valid_corr
-        ]
-        / corr_den[
-            valid_corr
-        ]
-    )
+    pearson[valid_corr] = corr_num[valid_corr] / corr_den[valid_corr]
 
     # --------------------------------------------------------
     # Relative amplitude diagnostics
@@ -847,14 +618,14 @@ def compute_metrics(
 
     target_rms = np.sqrt(
         np.mean(
-            target ** 2,
+            target**2,
             axis=1,
         )
     )
 
     prediction_rms = np.sqrt(
         np.mean(
-            prediction ** 2,
+            prediction**2,
             axis=1,
         )
     )
@@ -871,44 +642,19 @@ def compute_metrics(
         dtype=np.float64,
     )
 
-    valid_target = (
-        target_rms
-        > 1.0e-15
-    )
+    valid_target = target_rms > 1.0e-15
 
-    nrmse_target_rms[
-        valid_target
-    ] = (
-        rmse[
-            valid_target
-        ]
-        / target_rms[
-            valid_target
-        ]
-    )
+    nrmse_target_rms[valid_target] = rmse[valid_target] / target_rms[valid_target]
 
-    rms_ratio[
-        valid_target
-    ] = (
-        prediction_rms[
-            valid_target
-        ]
-        / target_rms[
-            valid_target
-        ]
-    )
+    rms_ratio[valid_target] = prediction_rms[valid_target] / target_rms[valid_target]
 
     return {
         "rmse": rmse,
         "mae": mae,
         "spectral_angle": spectral_angle,
         "pearson": pearson,
-        "nrmse_target_rms": (
-            nrmse_target_rms
-        ),
-        "prediction_to_target_rms_ratio": (
-            rms_ratio
-        ),
+        "nrmse_target_rms": (nrmse_target_rms),
+        "prediction_to_target_rms_ratio": (rms_ratio),
     }
 
 
@@ -921,11 +667,7 @@ def summarize(
         dtype=np.float64,
     )
 
-    finite = values[
-        np.isfinite(
-            values
-        )
-    ]
+    finite = values[np.isfinite(values)]
 
     if finite.size == 0:
         return {
@@ -938,35 +680,16 @@ def summarize(
         }
 
     return {
-        "n": int(
-            finite.size
-        ),
-
-        "mean": float(
-            np.mean(
-                finite
-            )
-        ),
-
-        "std": float(
-            np.std(
-                finite
-            )
-        ),
-
-        "median": float(
-            np.median(
-                finite
-            )
-        ),
-
+        "n": int(finite.size),
+        "mean": float(np.mean(finite)),
+        "std": float(np.std(finite)),
+        "median": float(np.median(finite)),
         "p05": float(
             np.percentile(
                 finite,
                 5,
             )
         ),
-
         "p95": float(
             np.percentile(
                 finite,
@@ -979,18 +702,13 @@ def summarize(
 def summarize_metrics(
     metrics,
 ):
-    return {
-        name: summarize(
-            values
-        )
-        for name, values
-        in metrics.items()
-    }
+    return {name: summarize(values) for name, values in metrics.items()}
 
 
 # ============================================================
 # Normalization consistency
 # ============================================================
+
 
 def normalization_signature(
     stats,
@@ -1013,6 +731,7 @@ def normalization_signature(
 # Results across model seeds
 # ============================================================
 
+
 def aggregate_seed_means(
     per_seed,
     dataset_name,
@@ -1033,40 +752,18 @@ def aggregate_seed_means(
 
         values = np.asarray(
             [
-                per_seed[
-                    str(seed)
-                ][
-                    dataset_name
-                ][
-                    "metrics"
-                ][
-                    metric
-                ][
-                    "mean"
-                ]
-                for seed
-                in MODEL_SEEDS
+                per_seed[str(seed)][dataset_name]["metrics"][metric]["mean"]
+                for seed in MODEL_SEEDS
             ],
             dtype=np.float64,
         )
 
-        result[
-            metric
-        ] = {
-            "mean_across_model_seeds": float(
-                np.mean(values)
-            ),
-
-            "std_across_model_seeds": float(
-                np.std(values)
-            ),
-
+        result[metric] = {
+            "mean_across_model_seeds": float(np.mean(values)),
+            "std_across_model_seeds": float(np.std(values)),
             "per_seed_means": {
-                str(seed): float(
-                    value
-                )
-                for seed, value
-                in zip(
+                str(seed): float(value)
+                for seed, value in zip(
                     MODEL_SEEDS,
                     values,
                 )
@@ -1079,6 +776,7 @@ def aggregate_seed_means(
 # ============================================================
 # Main
 # ============================================================
+
 
 def main():
 
@@ -1097,15 +795,10 @@ def main():
 
     args = parser.parse_args()
 
-    device = select_device(
-        args.device
-    )
+    device = select_device(args.device)
 
     print("=" * 76)
-    print(
-        "CARSBENCH CROSS-SIMULATOR "
-        "ZERO-SHOT EVALUATION"
-    )
+    print("CARSBENCH CROSS-SIMULATOR " "ZERO-SHOT EVALUATION")
     print("=" * 76)
 
     print()
@@ -1131,31 +824,21 @@ def main():
     (
         fingerprint_mask,
         fingerprint_axis,
-    ) = (
-        fingerprint_protocol
-        .load_fingerprint_mask()
-    )
+    ) = fingerprint_protocol.load_fingerprint_mask()
 
     # --------------------------------------------------------
     # Independent source ID test
     # --------------------------------------------------------
 
-    id_path = ensure_id_test(
-        acquisition_protocol
-    )
+    id_path = ensure_id_test(acquisition_protocol)
 
-    id_dataset = (
-        fingerprint_protocol
-        .FingerprintDataset(
-            id_path,
-            fingerprint_mask,
-        )
+    id_dataset = fingerprint_protocol.FingerprintDataset(
+        id_path,
+        fingerprint_mask,
     )
 
     if len(id_dataset) != ID_SIZE:
-        raise RuntimeError(
-            "Incorrect ID test size."
-        )
+        raise RuntimeError("Incorrect ID test size.")
 
     print()
     print("Matched source ID test")
@@ -1168,20 +851,14 @@ def main():
         "Indices:",
         id_dataset[0]["sample_index"],
         "to",
-        id_dataset[
-            len(id_dataset) - 1
-        ][
-            "sample_index"
-        ],
+        id_dataset[len(id_dataset) - 1]["sample_index"],
     )
 
     # --------------------------------------------------------
     # CRIMSON external test
     # --------------------------------------------------------
 
-    crimson_dataset = ExternalDataset(
-        CRIMSON_PATH
-    )
+    crimson_dataset = ExternalDataset(CRIMSON_PATH)
 
     print()
     print("CRIMSON external test")
@@ -1193,20 +870,14 @@ def main():
 
     print(
         "Points:",
-        len(
-            crimson_dataset.axis
-        ),
+        len(crimson_dataset.axis),
     )
 
     print(
         "Range:",
-        float(
-            crimson_dataset.axis[0]
-        ),
+        float(crimson_dataset.axis[0]),
         "to",
-        float(
-            crimson_dataset.axis[-1]
-        ),
+        float(crimson_dataset.axis[-1]),
         "cm^-1",
     )
 
@@ -1218,8 +889,7 @@ def main():
         atol=1.0e-4,
     ):
         raise RuntimeError(
-            "CRIMSON adapted axis does not "
-            "match CARSBench fingerprint axis."
+            "CRIMSON adapted axis does not " "match CARSBench fingerprint axis."
         )
 
     # --------------------------------------------------------
@@ -1227,17 +897,11 @@ def main():
     # --------------------------------------------------------
 
     print()
-    print(
-        "Loading matched evaluation arrays..."
-    )
+    print("Loading matched evaluation arrays...")
 
-    id_arrays = collect_dataset_arrays(
-        id_dataset
-    )
+    id_arrays = collect_dataset_arrays(id_dataset)
 
-    crimson_arrays = collect_dataset_arrays(
-        crimson_dataset
-    )
+    crimson_arrays = collect_dataset_arrays(crimson_dataset)
 
     # --------------------------------------------------------
     # Check model artifacts + normalizations
@@ -1247,56 +911,26 @@ def main():
 
     for seed in MODEL_SEEDS:
 
-        run_root = (
-            MODEL_ROOT
-            / (
-                "A_fingerprint_"
-                f"train100000_seed{seed}"
-            )
-        )
+        run_root = MODEL_ROOT / ("A_fingerprint_" f"train100000_seed{seed}")
 
-        stats_by_seed[
-            seed
-        ] = load_normalization(
-            run_root
-        )
+        stats_by_seed[seed] = load_normalization(run_root)
 
-    reference_stats = (
-        stats_by_seed[
-            MODEL_SEEDS[0]
-        ]
-    )
+    reference_stats = stats_by_seed[MODEL_SEEDS[0]]
 
-    reference_signature = (
-        normalization_signature(
-            reference_stats
-        )
-    )
+    reference_signature = normalization_signature(reference_stats)
 
     for seed in MODEL_SEEDS[1:]:
 
-        current = (
-            normalization_signature(
-                stats_by_seed[
-                    seed
-                ]
-            )
-        )
+        current = normalization_signature(stats_by_seed[seed])
 
         if not np.array_equal(
             current,
             reference_signature,
         ):
-            raise RuntimeError(
-                "Source normalization differs "
-                "between model seeds."
-            )
+            raise RuntimeError("Source normalization differs " "between model seeds.")
 
     print()
-    print(
-        "Source normalization identical "
-        "across all three seeds: PASS"
-    )
+    print("Source normalization identical " "across all three seeds: PASS")
 
     # --------------------------------------------------------
     # Input-shift diagnostics
@@ -1320,18 +954,14 @@ def main():
         reference_stats,
     )
 
-    id_input_shift = (
-        input_shift_summary(
-            id_normalized,
-            id_arrays["mask"],
-        )
+    id_input_shift = input_shift_summary(
+        id_normalized,
+        id_arrays["mask"],
     )
 
-    crimson_input_shift = (
-        input_shift_summary(
-            crimson_normalized,
-            crimson_arrays["mask"],
-        )
+    crimson_input_shift = input_shift_summary(
+        crimson_normalized,
+        crimson_arrays["mask"],
     )
 
     print()
@@ -1371,24 +1001,12 @@ def main():
 
         print()
         print("=" * 76)
-        print(
-            f"EVALUATING FROZEN MODEL SEED {seed}"
-        )
+        print(f"EVALUATING FROZEN MODEL SEED {seed}")
         print("=" * 76)
 
-        run_root = (
-            MODEL_ROOT
-            / (
-                "A_fingerprint_"
-                f"train100000_seed{seed}"
-            )
-        )
+        run_root = MODEL_ROOT / ("A_fingerprint_" f"train100000_seed{seed}")
 
-        stats = (
-            stats_by_seed[
-                seed
-            ]
-        )
+        stats = stats_by_seed[seed]
 
         model = load_model(
             run_root,
@@ -1409,11 +1027,7 @@ def main():
             id_arrays["target"],
         )
 
-        id_summary = (
-            summarize_metrics(
-                id_metrics
-            )
-        )
+        id_summary = summarize_metrics(id_metrics)
 
         # ---------------- CRIMSON ----------------
 
@@ -1429,80 +1043,32 @@ def main():
             crimson_arrays["target"],
         )
 
-        crimson_summary = (
-            summarize_metrics(
-                crimson_metrics
-            )
-        )
+        crimson_summary = summarize_metrics(crimson_metrics)
 
-        per_seed[
-            str(seed)
-        ] = {
-            "source_id": {
-                "metrics": (
-                    id_summary
-                )
-            },
-
-            "crimson": {
-                "metrics": (
-                    crimson_summary
-                )
-            },
+        per_seed[str(seed)] = {
+            "source_id": {"metrics": (id_summary)},
+            "crimson": {"metrics": (crimson_summary)},
         }
 
         # Save per-sample outputs for later analysis.
         np.savez_compressed(
-            OUTPUT_ROOT
-            / f"seed{seed}_source_id.npz",
-
-            axis=id_arrays[
-                "axis"
-            ],
-
-            sample_index=id_arrays[
-                "sample_index"
-            ],
-
+            OUTPUT_ROOT / f"seed{seed}_source_id.npz",
+            axis=id_arrays["axis"],
+            sample_index=id_arrays["sample_index"],
             prediction=id_prediction,
-
-            target=id_arrays[
-                "target"
-            ],
-
-            **{
-                name: values.astype(
-                    np.float32
-                )
-                for name, values
-                in id_metrics.items()
-            },
+            target=id_arrays["target"],
+            **{name: values.astype(np.float32) for name, values in id_metrics.items()},
         )
 
         np.savez_compressed(
-            OUTPUT_ROOT
-            / f"seed{seed}_crimson.npz",
-
-            axis=crimson_arrays[
-                "axis"
-            ],
-
-            sample_index=crimson_arrays[
-                "sample_index"
-            ],
-
+            OUTPUT_ROOT / f"seed{seed}_crimson.npz",
+            axis=crimson_arrays["axis"],
+            sample_index=crimson_arrays["sample_index"],
             prediction=crimson_prediction,
-
-            target=crimson_arrays[
-                "target"
-            ],
-
+            target=crimson_arrays["target"],
             **{
-                name: values.astype(
-                    np.float32
-                )
-                for name, values
-                in crimson_metrics.items()
+                name: values.astype(np.float32)
+                for name, values in crimson_metrics.items()
             },
         )
 
@@ -1561,18 +1127,14 @@ def main():
     # Aggregate model-seed results
     # --------------------------------------------------------
 
-    source_aggregate = (
-        aggregate_seed_means(
-            per_seed,
-            "source_id",
-        )
+    source_aggregate = aggregate_seed_means(
+        per_seed,
+        "source_id",
     )
 
-    crimson_aggregate = (
-        aggregate_seed_means(
-            per_seed,
-            "crimson",
-        )
+    crimson_aggregate = aggregate_seed_means(
+        per_seed,
+        "crimson",
     )
 
     # --------------------------------------------------------
@@ -1588,70 +1150,24 @@ def main():
         "nrmse_target_rms",
     ]:
 
-        source_value = (
-            source_aggregate[
-                metric
-            ][
-                "mean_across_model_seeds"
-            ]
-        )
+        source_value = source_aggregate[metric]["mean_across_model_seeds"]
 
-        crimson_value = (
-            crimson_aggregate[
-                metric
-            ][
-                "mean_across_model_seeds"
-            ]
-        )
+        crimson_value = crimson_aggregate[metric]["mean_across_model_seeds"]
 
-        degradation[
-            metric
-        ] = {
-            "source_id": float(
-                source_value
-            ),
-
-            "crimson": float(
-                crimson_value
-            ),
-
-            "crimson_over_source_ratio": float(
-                crimson_value
-                / source_value
-            ),
+        degradation[metric] = {
+            "source_id": float(source_value),
+            "crimson": float(crimson_value),
+            "crimson_over_source_ratio": float(crimson_value / source_value),
         }
 
-    source_corr = (
-        source_aggregate[
-            "pearson"
-        ][
-            "mean_across_model_seeds"
-        ]
-    )
+    source_corr = source_aggregate["pearson"]["mean_across_model_seeds"]
 
-    crimson_corr = (
-        crimson_aggregate[
-            "pearson"
-        ][
-            "mean_across_model_seeds"
-        ]
-    )
+    crimson_corr = crimson_aggregate["pearson"]["mean_across_model_seeds"]
 
-    degradation[
-        "pearson"
-    ] = {
-        "source_id": float(
-            source_corr
-        ),
-
-        "crimson": float(
-            crimson_corr
-        ),
-
-        "absolute_drop": float(
-            source_corr
-            - crimson_corr
-        ),
+    degradation["pearson"] = {
+        "source_id": float(source_corr),
+        "crimson": float(crimson_corr),
+        "absolute_drop": float(source_corr - crimson_corr),
     }
 
     # --------------------------------------------------------
@@ -1659,149 +1175,64 @@ def main():
     # --------------------------------------------------------
 
     result = {
-        "protocol": (
-            "CARSBench_CRIMSON_"
-            "zero_shot_cross_simulator_v1"
-        ),
-
-        "model_seeds": (
-            MODEL_SEEDS
-        ),
-
-        "source_training_domain": (
-            "A_typical"
-        ),
-
-        "source_training_samples": (
-            100_000
-        ),
-
-        "source_validation_samples": (
-            5_000
-        ),
-
+        "protocol": ("CARSBench_CRIMSON_" "zero_shot_cross_simulator_v1"),
+        "model_seeds": (MODEL_SEEDS),
+        "source_training_domain": ("A_typical"),
+        "source_training_samples": (100_000),
+        "source_validation_samples": (5_000),
         "source_id_test": {
-            "start_index": (
-                ID_START
-            ),
-
-            "num_samples": (
-                ID_SIZE
-            ),
+            "start_index": (ID_START),
+            "num_samples": (ID_SIZE),
         },
-
         "external_test": {
-            "name": (
-                "CRIMSON NRB_removal"
-            ),
-
-            "num_samples": int(
-                len(crimson_dataset)
-            ),
-
+            "name": ("CRIMSON NRB_removal"),
+            "num_samples": int(len(crimson_dataset)),
             "training_samples_used": 0,
-
             "validation_samples_used": 0,
-
             "normalization_samples_used": 0,
-
             "model_selection_samples_used": 0,
         },
-
         "matched_spectral_window": {
-            "name": (
-                "fingerprint"
-            ),
-
-            "min_cm1": float(
-                fingerprint_axis[0]
-            ),
-
-            "max_cm1": float(
-                fingerprint_axis[-1]
-            ),
-
-            "num_points": int(
-                len(
-                    fingerprint_axis
-                )
-            ),
+            "name": ("fingerprint"),
+            "min_cm1": float(fingerprint_axis[0]),
+            "max_cm1": float(fingerprint_axis[-1]),
+            "num_points": int(len(fingerprint_axis)),
         },
-
         "preprocessing": {
             "external_axis_adapter": (
-                "deterministic physical-axis "
-                "linear interpolation"
+                "deterministic physical-axis " "linear interpolation"
             ),
-
             "external_amplitude_rescaling": False,
-
-            "normalization": (
-                "CARSBench source-training "
-                "statistics only"
-            ),
+            "normalization": ("CARSBench source-training " "statistics only"),
         },
-
         "metric_interpretation": {
-            "rmse": (
-                "Scale-sensitive absolute retrieval error."
-            ),
-
-            "mae": (
-                "Scale-sensitive absolute retrieval error."
-            ),
-
+            "rmse": ("Scale-sensitive absolute retrieval error."),
+            "mae": ("Scale-sensitive absolute retrieval error."),
             "nrmse_target_rms": (
-                "Scale-sensitive error divided by "
-                "the target RMS amplitude."
+                "Scale-sensitive error divided by " "the target RMS amplitude."
             ),
-
             "spectral_angle": (
-                "Shape-oriented metric invariant to "
-                "positive multiplicative scaling."
+                "Shape-oriented metric invariant to " "positive multiplicative scaling."
             ),
-
             "pearson": (
                 "Shape-oriented metric invariant to "
                 "additive offset and positive scaling."
             ),
-
             "prediction_to_target_rms_ratio": (
                 "Amplitude diagnostic; 1 means matched RMS amplitude."
             ),
         },
-
         "source_normalized_input_shift": {
-            "source_id": (
-                id_input_shift
-            ),
-
-            "crimson": (
-                crimson_input_shift
-            ),
+            "source_id": (id_input_shift),
+            "crimson": (crimson_input_shift),
         },
-
-        "per_seed": (
-            per_seed
-        ),
-
-        "aggregate_source_id": (
-            source_aggregate
-        ),
-
-        "aggregate_crimson": (
-            crimson_aggregate
-        ),
-
-        "cross_simulator_degradation": (
-            degradation
-        ),
+        "per_seed": (per_seed),
+        "aggregate_source_id": (source_aggregate),
+        "aggregate_crimson": (crimson_aggregate),
+        "cross_simulator_degradation": (degradation),
     }
 
-    json_path = (
-        OUTPUT_ROOT
-        / "cross_simulator_crimson_evaluation.json"
-    )
+    json_path = OUTPUT_ROOT / "cross_simulator_crimson_evaluation.json"
 
     with json_path.open(
         "w",
@@ -1818,10 +1249,7 @@ def main():
     # CSV summary
     # --------------------------------------------------------
 
-    csv_path = (
-        OUTPUT_ROOT
-        / "cross_simulator_crimson_summary.csv"
-    )
+    csv_path = OUTPUT_ROOT / "cross_simulator_crimson_summary.csv"
 
     with csv_path.open(
         "w",
@@ -1829,9 +1257,7 @@ def main():
         newline="",
     ) as handle:
 
-        writer = csv.writer(
-            handle
-        )
+        writer = csv.writer(handle)
 
         writer.writerow(
             [
@@ -1853,50 +1279,18 @@ def main():
                 "crimson",
             ]:
 
-                metrics = (
-                    per_seed[
-                        str(seed)
-                    ][
-                        dataset_name
-                    ][
-                        "metrics"
-                    ]
-                )
+                metrics = per_seed[str(seed)][dataset_name]["metrics"]
 
                 writer.writerow(
                     [
                         seed,
                         dataset_name,
-                        metrics[
-                            "rmse"
-                        ][
-                            "mean"
-                        ],
-                        metrics[
-                            "mae"
-                        ][
-                            "mean"
-                        ],
-                        metrics[
-                            "spectral_angle"
-                        ][
-                            "mean"
-                        ],
-                        metrics[
-                            "pearson"
-                        ][
-                            "mean"
-                        ],
-                        metrics[
-                            "nrmse_target_rms"
-                        ][
-                            "mean"
-                        ],
-                        metrics[
-                            "prediction_to_target_rms_ratio"
-                        ][
-                            "mean"
-                        ],
+                        metrics["rmse"]["mean"],
+                        metrics["mae"]["mean"],
+                        metrics["spectral_angle"]["mean"],
+                        metrics["pearson"]["mean"],
+                        metrics["nrmse_target_rms"]["mean"],
+                        metrics["prediction_to_target_rms_ratio"]["mean"],
                     ]
                 )
 
@@ -1906,9 +1300,7 @@ def main():
 
     print()
     print("=" * 76)
-    print(
-        "CROSS-SIMULATOR SUMMARY"
-    )
+    print("CROSS-SIMULATOR SUMMARY")
     print("=" * 76)
 
     for metric in [
@@ -1920,17 +1312,9 @@ def main():
         "prediction_to_target_rms_ratio",
     ]:
 
-        source = (
-            source_aggregate[
-                metric
-            ]
-        )
+        source = source_aggregate[metric]
 
-        crimson = (
-            crimson_aggregate[
-                metric
-            ]
-        )
+        crimson = crimson_aggregate[metric]
 
         print()
         print(metric)
@@ -1975,10 +1359,7 @@ def main():
     print(csv_path)
 
     print()
-    print(
-        "ZERO-SHOT CROSS-SIMULATOR "
-        "EVALUATION COMPLETE"
-    )
+    print("ZERO-SHOT CROSS-SIMULATOR " "EVALUATION COMPLETE")
 
 
 if __name__ == "__main__":

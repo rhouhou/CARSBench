@@ -5,10 +5,10 @@ import json
 from pathlib import Path
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-
 
 ROOT = Path("/content/CARSBench")
 
@@ -20,24 +20,15 @@ ACQ_ROOT = SCALE_ROOT / "acquisition"
 CHEM_ROOT = SCALE_ROOT / "chemistry"
 
 FINAL_ACQ_PATH = (
-    RESULTS
-    / "final_evaluation"
-    / "acquisition"
-    / "final_acquisition_evaluation.json"
+    RESULTS / "final_evaluation" / "acquisition" / "final_acquisition_evaluation.json"
 )
 
 F_BREAKDOWN_PATH = (
-    RESULTS
-    / "final_evaluation"
-    / "acquisition"
-    / "F_window_mode_breakdown.json"
+    RESULTS / "final_evaluation" / "acquisition" / "F_window_mode_breakdown.json"
 )
 
 FINAL_CHEM_PATH = (
-    RESULTS
-    / "final_evaluation"
-    / "chemistry"
-    / "final_chemistry_evaluation.json"
+    RESULTS / "final_evaluation" / "chemistry" / "final_chemistry_evaluation.json"
 )
 
 OUTPUT_ROOT = RESULTS / "baseline_summary"
@@ -62,6 +53,7 @@ SEEDS = [
 # ============================================================
 # Basic helpers
 # ============================================================
+
 
 def load_json(path: Path) -> dict:
     if not path.exists():
@@ -113,9 +105,7 @@ def stats(
         dtype=float,
     )
 
-    mean = float(
-        np.mean(array)
-    )
+    mean = float(np.mean(array))
 
     std = float(
         np.std(
@@ -124,9 +114,7 @@ def stats(
         )
     )
 
-    cv = float(
-        100.0 * std / mean
-    )
+    cv = float(100.0 * std / mean)
 
     return {
         "mean": mean,
@@ -138,6 +126,7 @@ def stats(
 # ============================================================
 # Scale studies
 # ============================================================
+
 
 def read_scale_track(
     *,
@@ -157,33 +146,17 @@ def read_scale_track(
 
         for seed in SEEDS:
 
-            path = (
-                root
-                / f"{prefix}_train{size}_seed{seed}"
-                / "selection_result.json"
-            )
+            path = root / f"{prefix}_train{size}_seed{seed}" / "selection_result.json"
 
             data = load_json(path)
 
-            if int(
-                data["train_size"]
-            ) != size:
-                raise RuntimeError(
-                    f"Wrong train_size in {path}"
-                )
+            if int(data["train_size"]) != size:
+                raise RuntimeError(f"Wrong train_size in {path}")
 
-            if int(
-                data["model_seed"]
-            ) != seed:
-                raise RuntimeError(
-                    f"Wrong model_seed in {path}"
-                )
+            if int(data["model_seed"]) != seed:
+                raise RuntimeError(f"Wrong model_seed in {path}")
 
-            mse = float(
-                data[
-                    "best_validation_mse"
-                ]
-            )
+            mse = float(data["best_validation_mse"])
 
             size_values.append(mse)
 
@@ -191,43 +164,22 @@ def read_scale_track(
                 {
                     "train_size": size,
                     "model_seed": seed,
-                    "best_epoch": int(
-                        data[
-                            "best_epoch"
-                        ]
-                    ),
+                    "best_epoch": int(data["best_epoch"]),
                     "best_validation_mse": mse,
-                    "epochs_completed": int(
-                        data[
-                            "epochs_completed"
-                        ]
-                    ),
-                    "training_minutes": float(
-                        data[
-                            "training_seconds"
-                        ]
-                    )
-                    / 60.0,
+                    "epochs_completed": int(data["epochs_completed"]),
+                    "training_minutes": float(data["training_seconds"]) / 60.0,
                 }
             )
 
-        result = stats(
-            size_values
-        )
+        result = stats(size_values)
 
         aggregate.append(
             {
                 "train_size": size,
                 "n_seeds": 3,
-                "validation_mse_mean": (
-                    result["mean"]
-                ),
-                "validation_mse_std": (
-                    result["std"]
-                ),
-                "validation_mse_cv_percent": (
-                    result["cv_percent"]
-                ),
+                "validation_mse_mean": (result["mean"]),
+                "validation_mse_std": (result["std"]),
+                "validation_mse_cv_percent": (result["cv_percent"]),
             }
         )
 
@@ -241,6 +193,7 @@ def read_scale_track(
 # Generic final acquisition parser
 # ============================================================
 
+
 def is_metric_block(
     value,
 ) -> bool:
@@ -252,10 +205,7 @@ def is_metric_block(
         )
         and "rmse" in value
         and "mae" in value
-        and (
-            "spectral_angle" in value
-            or "angle" in value
-        )
+        and ("spectral_angle" in value or "angle" in value)
     )
 
 
@@ -271,9 +221,7 @@ def metric_pair(
         dict,
     ):
         return (
-            float(
-                value["mean"]
-            ),
+            float(value["mean"]),
             float(
                 value.get(
                     "std",
@@ -311,10 +259,7 @@ def collect_metric_blocks(
             result.extend(
                 collect_metric_blocks(
                     child,
-                    path
-                    + (
-                        str(key),
-                    ),
+                    path + (str(key),),
                 )
             )
 
@@ -323,16 +268,11 @@ def collect_metric_blocks(
         list,
     ):
 
-        for index, child in enumerate(
-            value
-        ):
+        for index, child in enumerate(value):
             result.extend(
                 collect_metric_blocks(
                     child,
-                    path
-                    + (
-                        str(index),
-                    ),
+                    path + (str(index),),
                 )
             )
 
@@ -343,19 +283,10 @@ def parse_acquisition_final(
     data: dict,
 ) -> list[dict]:
 
-    nodes = collect_metric_blocks(
-        data
-    )
+    nodes = collect_metric_blocks(data)
 
     aggregate_nodes = [
-        item
-        for item in nodes
-        if any(
-            "aggregate"
-            in token.lower()
-            for token
-            in item[0]
-        )
+        item for item in nodes if any("aggregate" in token.lower() for token in item[0])
     ]
 
     if aggregate_nodes:
@@ -378,11 +309,7 @@ def parse_acquisition_final(
         candidates = [
             token
             for token in path
-            if (
-                token.lower()
-                not in ignored
-                and not token.isdigit()
-            )
+            if (token.lower() not in ignored and not token.isdigit())
         ]
 
         if not candidates:
@@ -390,24 +317,13 @@ def parse_acquisition_final(
 
         domain = candidates[-1]
 
-        rmse_mean, rmse_std = metric_pair(
-            block["rmse"]
-        )
+        rmse_mean, rmse_std = metric_pair(block["rmse"])
 
-        mae_mean, mae_std = metric_pair(
-            block["mae"]
-        )
+        mae_mean, mae_std = metric_pair(block["mae"])
 
-        angle_key = (
-            "spectral_angle"
-            if "spectral_angle"
-            in block
-            else "angle"
-        )
+        angle_key = "spectral_angle" if "spectral_angle" in block else "angle"
 
-        angle_mean, angle_std = metric_pair(
-            block[angle_key]
-        )
+        angle_mean, angle_std = metric_pair(block[angle_key])
 
         rows[domain] = {
             "domain": domain,
@@ -415,12 +331,8 @@ def parse_acquisition_final(
             "rmse_std": rmse_std,
             "mae_mean": mae_mean,
             "mae_std": mae_std,
-            "spectral_angle_mean": (
-                angle_mean
-            ),
-            "spectral_angle_std": (
-                angle_std
-            ),
+            "spectral_angle_mean": (angle_mean),
+            "spectral_angle_std": (angle_std),
         }
 
     preferred_order = [
@@ -440,9 +352,7 @@ def parse_acquisition_final(
 
     for name in preferred_order:
         if name in rows:
-            ordered.append(
-                rows[name]
-            )
+            ordered.append(rows[name])
 
     return ordered
 
@@ -451,31 +361,22 @@ def parse_acquisition_final(
 # Chemistry final
 # ============================================================
 
+
 def parse_chemistry_final(
     data: dict,
 ) -> list[dict]:
 
-    aggregate = data[
-        "aggregate_global"
-    ]
+    aggregate = data["aggregate_global"]
 
     rows = []
 
     for domain, block in aggregate.items():
 
-        rmse_mean, rmse_std = metric_pair(
-            block["rmse"]
-        )
+        rmse_mean, rmse_std = metric_pair(block["rmse"])
 
-        mae_mean, mae_std = metric_pair(
-            block["mae"]
-        )
+        mae_mean, mae_std = metric_pair(block["mae"])
 
-        angle_mean, angle_std = metric_pair(
-            block[
-                "spectral_angle"
-            ]
-        )
+        angle_mean, angle_std = metric_pair(block["spectral_angle"])
 
         rows.append(
             {
@@ -484,12 +385,8 @@ def parse_chemistry_final(
                 "rmse_std": rmse_std,
                 "mae_mean": mae_mean,
                 "mae_std": mae_std,
-                "spectral_angle_mean": (
-                    angle_mean
-                ),
-                "spectral_angle_std": (
-                    angle_std
-                ),
+                "spectral_angle_mean": (angle_mean),
+                "spectral_angle_std": (angle_std),
             }
         )
 
@@ -499,6 +396,7 @@ def parse_chemistry_final(
 # ============================================================
 # F window breakdown
 # ============================================================
+
 
 def parse_f_breakdown(
     data: dict,
@@ -559,9 +457,7 @@ def parse_f_breakdown(
         )
 
         if block is None:
-            raise RuntimeError(
-                f"Cannot find F mode {mode}"
-            )
+            raise RuntimeError(f"Cannot find F mode {mode}")
 
         for region in [
             "full",
@@ -569,28 +465,15 @@ def parse_f_breakdown(
             "unobserved",
         ]:
 
-            metrics = block[
-                region
-            ]
+            metrics = block[region]
 
-            rmse_mean, rmse_std = metric_pair(
-                metrics["rmse"]
-            )
+            rmse_mean, rmse_std = metric_pair(metrics["rmse"])
 
-            mae_mean, mae_std = metric_pair(
-                metrics["mae"]
-            )
+            mae_mean, mae_std = metric_pair(metrics["mae"])
 
-            angle_key = (
-                "spectral_angle"
-                if "spectral_angle"
-                in metrics
-                else "angle"
-            )
+            angle_key = "spectral_angle" if "spectral_angle" in metrics else "angle"
 
-            angle_mean, angle_std = metric_pair(
-                metrics[angle_key]
-            )
+            angle_mean, angle_std = metric_pair(metrics[angle_key])
 
             rows.append(
                 {
@@ -600,12 +483,8 @@ def parse_f_breakdown(
                     "rmse_std": rmse_std,
                     "mae_mean": mae_mean,
                     "mae_std": mae_std,
-                    "spectral_angle_mean": (
-                        angle_mean
-                    ),
-                    "spectral_angle_std": (
-                        angle_std
-                    ),
+                    "spectral_angle_mean": (angle_mean),
+                    "spectral_angle_std": (angle_std),
                 }
             )
 
@@ -616,13 +495,12 @@ def parse_f_breakdown(
 # Glycogen
 # ============================================================
 
+
 def parse_glycogen(
     data: dict,
 ) -> list[dict]:
 
-    aggregate = data[
-        "aggregate_glycogen_484"
-    ]
+    aggregate = data["aggregate_glycogen_484"]
 
     wanted = [
         "target_peak_mean",
@@ -644,9 +522,7 @@ def parse_glycogen(
 
     for domain, block in aggregate.items():
 
-        row = {
-            "domain": domain
-        }
+        row = {"domain": domain}
 
         for key in wanted:
 
@@ -657,15 +533,9 @@ def parse_glycogen(
                 dict,
             ):
 
-                row[
-                    f"{key}_mean"
-                ] = float(
-                    value["mean"]
-                )
+                row[f"{key}_mean"] = float(value["mean"])
 
-                row[
-                    f"{key}_std"
-                ] = float(
+                row[f"{key}_std"] = float(
                     value.get(
                         "std",
                         0.0,
@@ -674,13 +544,9 @@ def parse_glycogen(
 
             else:
 
-                row[
-                    f"{key}_mean"
-                ] = float(value)
+                row[f"{key}_mean"] = float(value)
 
-                row[
-                    f"{key}_std"
-                ] = 0.0
+                row[f"{key}_std"] = 0.0
 
         rows.append(row)
 
@@ -691,40 +557,20 @@ def parse_glycogen(
 # Plots
 # ============================================================
 
+
 def plot_learning_curve(
     rows,
     title,
     path,
 ):
 
-    x = np.array(
-        [
-            row["train_size"]
-            for row in rows
-        ]
-    )
+    x = np.array([row["train_size"] for row in rows])
 
-    y = np.array(
-        [
-            row[
-                "validation_mse_mean"
-            ]
-            for row in rows
-        ]
-    )
+    y = np.array([row["validation_mse_mean"] for row in rows])
 
-    error = np.array(
-        [
-            row[
-                "validation_mse_std"
-            ]
-            for row in rows
-        ]
-    )
+    error = np.array([row["validation_mse_std"] for row in rows])
 
-    fig, ax = plt.subplots(
-        figsize=(7, 4.5)
-    )
+    fig, ax = plt.subplots(figsize=(7, 4.5))
 
     ax.errorbar(
         x,
@@ -738,20 +584,11 @@ def plot_learning_curve(
 
     ax.set_xticks(x)
 
-    ax.set_xticklabels(
-        [
-            f"{size // 1000}k"
-            for size in x
-        ]
-    )
+    ax.set_xticklabels([f"{size // 1000}k" for size in x])
 
-    ax.set_xlabel(
-        "Training samples"
-    )
+    ax.set_xlabel("Training samples")
 
-    ax.set_ylabel(
-        "Validation normalized MSE"
-    )
+    ax.set_ylabel("Validation normalized MSE")
 
     ax.set_title(title)
 
@@ -774,24 +611,13 @@ def plot_rmse(
     path,
 ):
 
-    labels = [
-        row["domain"]
-        for row in rows
-    ]
+    labels = [row["domain"] for row in rows]
 
-    values = [
-        row["rmse_mean"]
-        for row in rows
-    ]
+    values = [row["rmse_mean"] for row in rows]
 
-    errors = [
-        row["rmse_std"]
-        for row in rows
-    ]
+    errors = [row["rmse_std"] for row in rows]
 
-    x = np.arange(
-        len(labels)
-    )
+    x = np.arange(len(labels))
 
     fig, ax = plt.subplots(
         figsize=(
@@ -842,6 +668,7 @@ def plot_rmse(
 # Printing
 # ============================================================
 
+
 def print_learning_curve(
     title,
     rows,
@@ -878,21 +705,11 @@ def print_final(
     for row in rows:
 
         print()
-        print(
-            row["domain"]
-        )
+        print(row["domain"])
 
-        print(
-            "  RMSE   "
-            f"{row['rmse_mean']:.6f} "
-            f"± {row['rmse_std']:.6f}"
-        )
+        print("  RMSE   " f"{row['rmse_mean']:.6f} " f"± {row['rmse_std']:.6f}")
 
-        print(
-            "  MAE    "
-            f"{row['mae_mean']:.6f} "
-            f"± {row['mae_std']:.6f}"
-        )
+        print("  MAE    " f"{row['mae_mean']:.6f} " f"± {row['mae_std']:.6f}")
 
         print(
             "  angle  "
@@ -904,6 +721,7 @@ def print_final(
 # ============================================================
 # Main
 # ============================================================
+
 
 def main():
 
@@ -917,9 +735,7 @@ def main():
         exist_ok=True,
     )
 
-    print(
-        "Reading saved scale-study results..."
-    )
+    print("Reading saved scale-study results...")
 
     (
         acq_individual,
@@ -937,100 +753,64 @@ def main():
         prefix="H",
     )
 
-    print(
-        "Acquisition scale runs found: "
-        f"{len(acq_individual)}/15"
-    )
+    print("Acquisition scale runs found: " f"{len(acq_individual)}/15")
 
-    print(
-        "Chemistry scale runs found:   "
-        f"{len(chem_individual)}/15"
-    )
+    print("Chemistry scale runs found:   " f"{len(chem_individual)}/15")
 
-    acquisition_data = load_json(
-        FINAL_ACQ_PATH
-    )
+    acquisition_data = load_json(FINAL_ACQ_PATH)
 
-    chemistry_data = load_json(
-        FINAL_CHEM_PATH
-    )
+    chemistry_data = load_json(FINAL_CHEM_PATH)
 
-    f_data = load_json(
-        F_BREAKDOWN_PATH
-    )
+    f_data = load_json(F_BREAKDOWN_PATH)
 
-    acquisition_final = (
-        parse_acquisition_final(
-            acquisition_data
-        )
-    )
+    acquisition_final = parse_acquisition_final(acquisition_data)
 
-    chemistry_final = (
-        parse_chemistry_final(
-            chemistry_data
-        )
-    )
+    chemistry_final = parse_chemistry_final(chemistry_data)
 
-    f_breakdown = (
-        parse_f_breakdown(
-            f_data
-        )
-    )
+    f_breakdown = parse_f_breakdown(f_data)
 
-    glycogen = (
-        parse_glycogen(
-            chemistry_data
-        )
-    )
+    glycogen = parse_glycogen(chemistry_data)
 
     # --------------------------------------------------------
     # Tables
     # --------------------------------------------------------
     write_csv(
-        OUTPUT_ROOT
-        / "acquisition_learning_curve.csv",
+        OUTPUT_ROOT / "acquisition_learning_curve.csv",
         acq_curve,
     )
 
     write_csv(
-        OUTPUT_ROOT
-        / "chemistry_learning_curve.csv",
+        OUTPUT_ROOT / "chemistry_learning_curve.csv",
         chem_curve,
     )
 
     write_csv(
-        OUTPUT_ROOT
-        / "acquisition_scale_runs.csv",
+        OUTPUT_ROOT / "acquisition_scale_runs.csv",
         acq_individual,
     )
 
     write_csv(
-        OUTPUT_ROOT
-        / "chemistry_scale_runs.csv",
+        OUTPUT_ROOT / "chemistry_scale_runs.csv",
         chem_individual,
     )
 
     write_csv(
-        OUTPUT_ROOT
-        / "final_acquisition.csv",
+        OUTPUT_ROOT / "final_acquisition.csv",
         acquisition_final,
     )
 
     write_csv(
-        OUTPUT_ROOT
-        / "final_chemistry.csv",
+        OUTPUT_ROOT / "final_chemistry.csv",
         chemistry_final,
     )
 
     write_csv(
-        OUTPUT_ROOT
-        / "F_window_modes.csv",
+        OUTPUT_ROOT / "F_window_modes.csv",
         f_breakdown,
     )
 
     write_csv(
-        OUTPUT_ROOT
-        / "glycogen_484_recovery.csv",
+        OUTPUT_ROOT / "glycogen_484_recovery.csv",
         glycogen,
     )
 
@@ -1040,29 +820,25 @@ def main():
     plot_learning_curve(
         acq_curve,
         "Acquisition-track training-size study",
-        PLOT_ROOT
-        / "acquisition_learning_curve.png",
+        PLOT_ROOT / "acquisition_learning_curve.png",
     )
 
     plot_learning_curve(
         chem_curve,
         "Chemistry-track training-size study",
-        PLOT_ROOT
-        / "chemistry_learning_curve.png",
+        PLOT_ROOT / "chemistry_learning_curve.png",
     )
 
     plot_rmse(
         acquisition_final,
         "Final acquisition-domain generalization",
-        PLOT_ROOT
-        / "final_acquisition_rmse.png",
+        PLOT_ROOT / "final_acquisition_rmse.png",
     )
 
     plot_rmse(
         chemistry_final,
         "Final chemistry-domain generalization",
-        PLOT_ROOT
-        / "final_chemistry_rmse.png",
+        PLOT_ROOT / "final_chemistry_rmse.png",
     )
 
     # --------------------------------------------------------
@@ -1071,50 +847,26 @@ def main():
     summary = {
         "benchmark": "CARSBench",
         "baseline_model": "CARSBaselineCNN",
-
         "model_seeds": SEEDS,
-
         "selected_training_sizes": {
             "acquisition": 100_000,
             "chemistry": 100_000,
         },
-
         "selection_statement": (
             "100k was the best-performing training "
             "size within the predefined candidate range "
             "for both source tracks; saturation beyond "
             "100k was not established."
         ),
-
-        "acquisition_learning_curve": (
-            acq_curve
-        ),
-
-        "chemistry_learning_curve": (
-            chem_curve
-        ),
-
-        "final_acquisition": (
-            acquisition_final
-        ),
-
-        "final_chemistry": (
-            chemistry_final
-        ),
-
-        "F_window_mode_breakdown": (
-            f_breakdown
-        ),
-
-        "glycogen_484_recovery": (
-            glycogen
-        ),
+        "acquisition_learning_curve": (acq_curve),
+        "chemistry_learning_curve": (chem_curve),
+        "final_acquisition": (acquisition_final),
+        "final_chemistry": (chemistry_final),
+        "F_window_mode_breakdown": (f_breakdown),
+        "glycogen_484_recovery": (glycogen),
     }
 
-    summary_path = (
-        OUTPUT_ROOT
-        / "baseline_summary.json"
-    )
+    summary_path = OUTPUT_ROOT / "baseline_summary.json"
 
     with summary_path.open(
         "w",
@@ -1155,22 +907,14 @@ def main():
 
     print()
     print("=" * 80)
-    print(
-        "BASELINE CONSOLIDATION COMPLETE"
-    )
+    print("BASELINE CONSOLIDATION COMPLETE")
     print("=" * 80)
 
-    print(
-        f"Summary JSON: {summary_path}"
-    )
+    print(f"Summary JSON: {summary_path}")
 
-    print(
-        f"Tables:       {OUTPUT_ROOT}"
-    )
+    print(f"Tables:       {OUTPUT_ROOT}")
 
-    print(
-        f"Plots:        {PLOT_ROOT}"
-    )
+    print(f"Plots:        {PLOT_ROOT}")
 
 
 if __name__ == "__main__":

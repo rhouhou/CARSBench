@@ -50,11 +50,7 @@ def test_zero_fwhm_preserves_signal():
         1024,
     )
 
-    signal = np.random.default_rng(
-        42
-    ).normal(
-        size=len(axis)
-    )
+    signal = np.random.default_rng(42).normal(size=len(axis))
 
     blurred = apply_psf(
         signal=signal,
@@ -75,9 +71,7 @@ def test_constant_signal_is_preserved():
         1024,
     )
 
-    signal = np.ones_like(
-        axis
-    )
+    signal = np.ones_like(axis)
 
     blurred = apply_psf(
         signal=signal,
@@ -99,10 +93,7 @@ def test_psf_reduces_narrow_peak_height():
         5000,
     )
 
-    signal = np.exp(
-        -0.5
-        * ((axis - 1500.0) / 1.0) ** 2
-    )
+    signal = np.exp(-0.5 * ((axis - 1500.0) / 1.0) ** 2)
 
     blurred = apply_psf(
         signal=signal,
@@ -120,10 +111,7 @@ def test_psf_broadens_narrow_peak():
         5000,
     )
 
-    signal = np.exp(
-        -0.5
-        * ((axis - 1500.0) / 1.0) ** 2
-    )
+    signal = np.exp(-0.5 * ((axis - 1500.0) / 1.0) ** 2)
 
     blurred = apply_psf(
         signal=signal,
@@ -131,13 +119,9 @@ def test_psf_broadens_narrow_peak():
         fwhm_cm1=20.0,
     )
 
-    original_width = np.sum(
-        signal > 0.5 * np.max(signal)
-    )
+    original_width = np.sum(signal > 0.5 * np.max(signal))
 
-    blurred_width = np.sum(
-        blurred > 0.5 * np.max(blurred)
-    )
+    blurred_width = np.sum(blurred > 0.5 * np.max(blurred))
 
     assert blurred_width > original_width
 
@@ -145,9 +129,7 @@ def test_psf_broadens_narrow_peak():
 def test_fwhm_to_sigma():
     fwhm = 10.0
 
-    sigma = fwhm_to_sigma(
-        fwhm
-    )
+    sigma = fwhm_to_sigma(fwhm)
 
     np.testing.assert_allclose(
         sigma * 2.3548200450309493,

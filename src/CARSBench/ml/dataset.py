@@ -52,46 +52,27 @@ class ChunkedNPZDataset:
         self,
         domain_root: str | Path,
     ) -> None:
-        self.domain_root = Path(
-            domain_root
-        )
+        self.domain_root = Path(domain_root)
 
         if not self.domain_root.exists():
             raise FileNotFoundError(
-                f"Dataset directory does not exist: "
-                f"{self.domain_root}"
+                f"Dataset directory does not exist: " f"{self.domain_root}"
             )
 
-        self.manifest_path = (
-            self.domain_root
-            / "manifest.json"
-        )
+        self.manifest_path = self.domain_root / "manifest.json"
 
         if not self.manifest_path.exists():
-            raise FileNotFoundError(
-                f"Missing manifest: "
-                f"{self.manifest_path}"
-            )
+            raise FileNotFoundError(f"Missing manifest: " f"{self.manifest_path}")
 
         with self.manifest_path.open(
             "r",
             encoding="utf-8",
         ) as handle:
-            self.manifest = json.load(
-                handle
-            )
+            self.manifest = json.load(handle)
 
-        self.domain_name = str(
-            self.manifest[
-                "domain_name"
-            ]
-        )
+        self.domain_name = str(self.manifest["domain_name"])
 
-        self.num_samples = int(
-            self.manifest[
-                "num_samples"
-            ]
-        )
+        self.num_samples = int(self.manifest["num_samples"])
 
         self.start_index = int(
             self.manifest.get(
@@ -100,69 +81,38 @@ class ChunkedNPZDataset:
             )
         )
 
-        self.chunk_size = int(
-            self.manifest[
-                "chunk_size"
-            ]
-        )
+        self.chunk_size = int(self.manifest["chunk_size"])
 
-        self.n_chunks = int(
-            self.manifest[
-                "n_chunks"
-            ]
-        )
+        self.n_chunks = int(self.manifest["n_chunks"])
 
         if self.num_samples <= 0:
-            raise ValueError(
-                "Manifest num_samples must be positive."
-            )
+            raise ValueError("Manifest num_samples must be positive.")
 
         if self.chunk_size <= 0:
-            raise ValueError(
-                "Manifest chunk_size must be positive."
-            )
+            raise ValueError("Manifest chunk_size must be positive.")
 
         if self.n_chunks <= 0:
-            raise ValueError(
-                "Manifest n_chunks must be positive."
-            )
+            raise ValueError("Manifest n_chunks must be positive.")
 
-        self.batch_dir = (
-            self.domain_root
-            / "batches"
-        )
+        self.batch_dir = self.domain_root / "batches"
 
         if not self.batch_dir.exists():
-            raise FileNotFoundError(
-                f"Missing batch directory: "
-                f"{self.batch_dir}"
-            )
+            raise FileNotFoundError(f"Missing batch directory: " f"{self.batch_dir}")
 
-        self.batch_files = sorted(
-            self.batch_dir.glob(
-                "batch_*.npz"
-            )
-        )
+        self.batch_files = sorted(self.batch_dir.glob("batch_*.npz"))
 
-        if len(
-            self.batch_files
-        ) != self.n_chunks:
+        if len(self.batch_files) != self.n_chunks:
             raise ValueError(
                 "Number of batch files does not match manifest: "
                 f"found {len(self.batch_files)}, "
                 f"expected {self.n_chunks}."
             )
 
-        expected_chunks = (
-            self.num_samples
-            + self.chunk_size
-            - 1
-        ) // self.chunk_size
+        expected_chunks = (self.num_samples + self.chunk_size - 1) // self.chunk_size
 
         if expected_chunks != self.n_chunks:
             raise ValueError(
-                "Manifest n_chunks is inconsistent with "
-                "num_samples and chunk_size."
+                "Manifest n_chunks is inconsistent with " "num_samples and chunk_size."
             )
 
         # -----------------------------------------------------
@@ -173,38 +123,21 @@ class ChunkedNPZDataset:
             self.batch_files[0],
             allow_pickle=False,
         ) as batch:
-            keys = set(
-                batch.files
-            )
+            keys = set(batch.files)
 
-            missing = (
-                self.REQUIRED_KEYS
-                - keys
-            )
+            missing = self.REQUIRED_KEYS - keys
 
             if missing:
                 raise ValueError(
-                    "Batch is missing required arrays: "
-                    f"{sorted(missing)}"
+                    "Batch is missing required arrays: " f"{sorted(missing)}"
                 )
 
-            first_spectrum = (
-                batch[
-                    "spectrum"
-                ]
-            )
+            first_spectrum = batch["spectrum"]
 
             if first_spectrum.ndim != 2:
-                raise ValueError(
-                    "Expected spectrum array with shape "
-                    "(N, L)."
-                )
+                raise ValueError("Expected spectrum array with shape " "(N, L).")
 
-            self.spectral_length = int(
-                first_spectrum.shape[
-                    1
-                ]
-            )
+            self.spectral_length = int(first_spectrum.shape[1])
 
         # -----------------------------------------------------
         # One-chunk cache.
@@ -213,14 +146,9 @@ class ChunkedNPZDataset:
         # instance/process state and therefore its own cache.
         # -----------------------------------------------------
 
-        self._cached_chunk_index: (
-            int | None
-        ) = None
+        self._cached_chunk_index: int | None = None
 
-        self._cached_arrays: (
-            dict[str, np.ndarray]
-            | None
-        ) = None
+        self._cached_arrays: dict[str, np.ndarray] | None = None
 
     def __len__(
         self,
@@ -234,14 +162,8 @@ class ChunkedNPZDataset:
         if index < 0:
             index += self.num_samples
 
-        if (
-            index < 0
-            or index >= self.num_samples
-        ):
-            raise IndexError(
-                f"Dataset index out of range: "
-                f"{index}"
-            )
+        if index < 0 or index >= self.num_samples:
+            raise IndexError(f"Dataset index out of range: " f"{index}")
 
         return index
 
@@ -252,16 +174,9 @@ class ChunkedNPZDataset:
         """
         Return the NPZ chunk containing one dataset index.
         """
-        index = (
-            self._validate_dataset_index(
-                index
-            )
-        )
+        index = self._validate_dataset_index(index)
 
-        return (
-            index
-            // self.chunk_size
-        )
+        return index // self.chunk_size
 
     def local_index_for(
         self,
@@ -270,16 +185,9 @@ class ChunkedNPZDataset:
         """
         Return the row inside its NPZ chunk.
         """
-        index = (
-            self._validate_dataset_index(
-                index
-            )
-        )
+        index = self._validate_dataset_index(index)
 
-        return (
-            index
-            % self.chunk_size
-        )
+        return index % self.chunk_size
 
     def chunk_bounds(
         self,
@@ -288,24 +196,13 @@ class ChunkedNPZDataset:
         """
         Dataset-index interval [start, end) for one chunk.
         """
-        if (
-            chunk_index < 0
-            or chunk_index
-            >= self.n_chunks
-        ):
-            raise IndexError(
-                f"Chunk index out of range: "
-                f"{chunk_index}"
-            )
+        if chunk_index < 0 or chunk_index >= self.n_chunks:
+            raise IndexError(f"Chunk index out of range: " f"{chunk_index}")
 
-        start = (
-            chunk_index
-            * self.chunk_size
-        )
+        start = chunk_index * self.chunk_size
 
         end = min(
-            start
-            + self.chunk_size,
+            start + self.chunk_size,
             self.num_samples,
         )
 
@@ -315,17 +212,10 @@ class ChunkedNPZDataset:
         self,
         chunk_index: int,
     ) -> dict[str, np.ndarray]:
-        if (
-            self._cached_chunk_index
-            == chunk_index
-            and self._cached_arrays
-            is not None
-        ):
+        if self._cached_chunk_index == chunk_index and self._cached_arrays is not None:
             return self._cached_arrays
 
-        path = self.batch_files[
-            chunk_index
-        ]
+        path = self.batch_files[chunk_index]
 
         with np.load(
             path,
@@ -333,56 +223,32 @@ class ChunkedNPZDataset:
         ) as batch:
             arrays = {
                 "axis": np.asarray(
-                    batch[
-                        "axis"
-                    ],
+                    batch["axis"],
                     dtype=np.float32,
                 ),
-
                 "spectrum": np.asarray(
-                    batch[
-                        "spectrum"
-                    ],
+                    batch["spectrum"],
                     dtype=np.float32,
                 ),
-
                 "raman_target": (
                     np.asarray(
-                        batch[
-                            "raman_target"
-                        ],
+                        batch["raman_target"],
                         dtype=np.float32,
                     )
                 ),
-
                 "observation_mask": (
                     np.asarray(
-                        batch[
-                            "observation_mask"
-                        ],
+                        batch["observation_mask"],
                         dtype=np.float32,
                     )
                 ),
             }
 
-        n_rows = int(
-            arrays[
-                "spectrum"
-            ].shape[
-                0
-            ]
-        )
+        n_rows = int(arrays["spectrum"].shape[0])
 
-        expected_start, expected_end = (
-            self.chunk_bounds(
-                chunk_index
-            )
-        )
+        expected_start, expected_end = self.chunk_bounds(chunk_index)
 
-        expected_rows = (
-            expected_end
-            - expected_start
-        )
+        expected_rows = expected_end - expected_start
 
         if n_rows != expected_rows:
             raise ValueError(
@@ -397,9 +263,7 @@ class ChunkedNPZDataset:
             "raman_target",
             "observation_mask",
         ]:
-            arr = arrays[
-                key
-            ]
+            arr = arrays[key]
 
             if arr.shape != (
                 n_rows,
@@ -412,19 +276,10 @@ class ChunkedNPZDataset:
                     f"{self.spectral_length})."
                 )
 
-            if not np.all(
-                np.isfinite(
-                    arr
-                )
-            ):
-                raise ValueError(
-                    f"{path.name}:{key} contains "
-                    "non-finite values."
-                )
+            if not np.all(np.isfinite(arr)):
+                raise ValueError(f"{path.name}:{key} contains " "non-finite values.")
 
-        mask = arrays[
-            "observation_mask"
-        ]
+        mask = arrays["observation_mask"]
 
         if not np.all(
             np.logical_or(
@@ -432,14 +287,9 @@ class ChunkedNPZDataset:
                 mask == 1.0,
             )
         ):
-            raise ValueError(
-                f"{path.name}: observation mask "
-                "must be binary."
-            )
+            raise ValueError(f"{path.name}: observation mask " "must be binary.")
 
-        self._cached_chunk_index = (
-            chunk_index
-        )
+        self._cached_chunk_index = chunk_index
 
         self._cached_arrays = arrays
 
@@ -449,61 +299,21 @@ class ChunkedNPZDataset:
         self,
         index: int,
     ) -> dict:
-        index = (
-            self._validate_dataset_index(
-                index
-            )
-        )
+        index = self._validate_dataset_index(index)
 
-        chunk_index = (
-            self.chunk_index_for(
-                index
-            )
-        )
+        chunk_index = self.chunk_index_for(index)
 
-        local_index = (
-            self.local_index_for(
-                index
-            )
-        )
+        local_index = self.local_index_for(index)
 
-        arrays = (
-            self._load_chunk(
-                chunk_index
-            )
-        )
+        arrays = self._load_chunk(chunk_index)
 
-        spectrum = (
-            arrays[
-                "spectrum"
-            ][
-                local_index
-            ].copy()
-        )
+        spectrum = arrays["spectrum"][local_index].copy()
 
-        mask = (
-            arrays[
-                "observation_mask"
-            ][
-                local_index
-            ].copy()
-        )
+        mask = arrays["observation_mask"][local_index].copy()
 
-        target = (
-            arrays[
-                "raman_target"
-            ][
-                local_index
-            ].copy()
-        )
+        target = arrays["raman_target"][local_index].copy()
 
-        axis = (
-            arrays[
-                "axis"
-            ][
-                local_index
-            ].copy()
-        )
+        axis = arrays["axis"][local_index].copy()
 
         model_input = np.stack(
             [
@@ -516,35 +326,20 @@ class ChunkedNPZDataset:
             copy=False,
         )
 
-        target = target[
-            np.newaxis,
-            :
-        ].astype(
+        target = target[np.newaxis, :].astype(
             np.float32,
             copy=False,
         )
 
         return {
             "input": model_input,
-
             "spectrum": spectrum,
-
             "observation_mask": mask,
-
             "target": target,
-
             "axis": axis,
-
             "dataset_index": index,
-
-            "sample_index": (
-                self.start_index
-                + index
-            ),
-
-            "domain_name": (
-                self.domain_name
-            ),
+            "sample_index": (self.start_index + index),
+            "domain_name": (self.domain_name),
         }
 
 
@@ -573,9 +368,7 @@ def iter_chunk_shuffled_indices(
     This retains stochastic training order while making NPZ access
     substantially more efficient.
     """
-    rng = np.random.default_rng(
-        seed
-    )
+    rng = np.random.default_rng(seed)
 
     chunk_indices = np.arange(
         dataset.n_chunks,
@@ -583,22 +376,12 @@ def iter_chunk_shuffled_indices(
     )
 
     if shuffle_chunks:
-        rng.shuffle(
-            chunk_indices
-        )
+        rng.shuffle(chunk_indices)
 
-    for chunk_index_value in (
-        chunk_indices
-    ):
-        chunk_index = int(
-            chunk_index_value
-        )
+    for chunk_index_value in chunk_indices:
+        chunk_index = int(chunk_index_value)
 
-        start, end = (
-            dataset.chunk_bounds(
-                chunk_index
-            )
-        )
+        start, end = dataset.chunk_bounds(chunk_index)
 
         indices = np.arange(
             start,
@@ -607,11 +390,7 @@ def iter_chunk_shuffled_indices(
         )
 
         if shuffle_within_chunks:
-            rng.shuffle(
-                indices
-            )
+            rng.shuffle(indices)
 
         for index in indices:
-            yield int(
-                index
-            )
+            yield int(index)

@@ -53,28 +53,16 @@ def generate_nrb(
     )
 
     if axis.ndim != 1:
-        raise ValueError(
-            "axis must be one-dimensional."
-        )
+        raise ValueError("axis must be one-dimensional.")
 
     if len(axis) < 2:
-        raise ValueError(
-            "axis must contain at least two points."
-        )
+        raise ValueError("axis must contain at least two points.")
 
-    if not np.all(
-        np.isfinite(axis)
-    ):
-        raise ValueError(
-            "axis must contain only finite values."
-        )
+    if not np.all(np.isfinite(axis)):
+        raise ValueError("axis must contain only finite values.")
 
-    if np.any(
-        np.diff(axis) <= 0
-    ):
-        raise ValueError(
-            "axis must be strictly increasing."
-        )
+    if np.any(np.diff(axis) <= 0):
+        raise ValueError("axis must be strictly increasing.")
 
     amplitude = float(
         cfg.get(
@@ -84,9 +72,7 @@ def generate_nrb(
     )
 
     if amplitude <= 0.0:
-        raise ValueError(
-            "NRB amplitude must be positive."
-        )
+        raise ValueError("NRB amplitude must be positive.")
 
     chi_nr = np.full(
         axis.shape,

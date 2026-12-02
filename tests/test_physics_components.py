@@ -37,6 +37,7 @@ def test_metadata_does_not_change_prototype_spectrum():
     assert metadata["num_realized_peaks"] > 1
     assert len(metadata["realized_peaks"]) == metadata["num_realized_peaks"]
 
+
 def test_lipid_prototype_has_multiple_realized_peaks():
     axis = np.linspace(400.0, 3200.0, 1024)
 

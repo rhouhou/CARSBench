@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import json
 import random
 from dataclasses import asdict, dataclass
@@ -39,39 +38,25 @@ class TrainingConfig:
         self,
     ) -> None:
         if self.learning_rate <= 0.0:
-            raise ValueError(
-                "learning_rate must be positive."
-            )
+            raise ValueError("learning_rate must be positive.")
 
         if self.weight_decay < 0.0:
-            raise ValueError(
-                "weight_decay cannot be negative."
-            )
+            raise ValueError("weight_decay cannot be negative.")
 
         if self.batch_size <= 0:
-            raise ValueError(
-                "batch_size must be positive."
-            )
+            raise ValueError("batch_size must be positive.")
 
         if self.maximum_epochs <= 0:
-            raise ValueError(
-                "maximum_epochs must be positive."
-            )
+            raise ValueError("maximum_epochs must be positive.")
 
         if self.gradient_clip_norm <= 0.0:
-            raise ValueError(
-                "gradient_clip_norm must be positive."
-            )
+            raise ValueError("gradient_clip_norm must be positive.")
 
         if self.early_stopping_patience <= 0:
-            raise ValueError(
-                "early_stopping_patience must be positive."
-            )
+            raise ValueError("early_stopping_patience must be positive.")
 
         if self.early_stopping_min_delta < 0.0:
-            raise ValueError(
-                "early_stopping_min_delta cannot be negative."
-            )
+            raise ValueError("early_stopping_min_delta cannot be negative.")
 
 
 @dataclass
@@ -86,22 +71,10 @@ class TrainingResult:
         self,
     ) -> dict:
         return {
-            "best_epoch": int(
-                self.best_epoch
-            ),
-
-            "best_validation_mse": float(
-                self.best_validation_mse
-            ),
-
-            "epochs_completed": int(
-                self.epochs_completed
-            ),
-
-            "stopped_early": bool(
-                self.stopped_early
-            ),
-
+            "best_epoch": int(self.best_epoch),
+            "best_validation_mse": float(self.best_validation_mse),
+            "epochs_completed": int(self.epochs_completed),
+            "stopped_early": bool(self.stopped_early),
             "history": self.history,
         }
 
@@ -115,11 +88,7 @@ def select_device(
     auto:
         CUDA -> MPS -> CPU
     """
-    preference = (
-        preference
-        .strip()
-        .lower()
-    )
+    preference = preference.strip().lower()
 
     valid = {
         "auto",
@@ -136,19 +105,13 @@ def select_device(
         )
 
     if preference == "cpu":
-        return torch.device(
-            "cpu"
-        )
+        return torch.device("cpu")
 
     if preference == "cuda":
         if not torch.cuda.is_available():
-            raise RuntimeError(
-                "CUDA was requested but is not available."
-            )
+            raise RuntimeError("CUDA was requested but is not available.")
 
-        return torch.device(
-            "cuda"
-        )
+        return torch.device("cuda")
 
     if preference == "mps":
         if not (
@@ -158,19 +121,13 @@ def select_device(
             )
             and torch.backends.mps.is_available()
         ):
-            raise RuntimeError(
-                "MPS was requested but is not available."
-            )
+            raise RuntimeError("MPS was requested but is not available.")
 
-        return torch.device(
-            "mps"
-        )
+        return torch.device("mps")
 
     # auto
     if torch.cuda.is_available():
-        return torch.device(
-            "cuda"
-        )
+        return torch.device("cuda")
 
     if (
         hasattr(
@@ -179,13 +136,9 @@ def select_device(
         )
         and torch.backends.mps.is_available()
     ):
-        return torch.device(
-            "mps"
-        )
+        return torch.device("mps")
 
-    return torch.device(
-        "cpu"
-    )
+    return torch.device("cpu")
 
 
 def seed_everything(
@@ -200,26 +153,16 @@ def seed_everything(
     Exact bitwise equality is not promised across different device
     backends or PyTorch versions.
     """
-    seed = int(
-        seed
-    )
+    seed = int(seed)
 
-    random.seed(
-        seed
-    )
+    random.seed(seed)
 
-    np.random.seed(
-        seed
-    )
+    np.random.seed(seed)
 
-    torch.manual_seed(
-        seed
-    )
+    torch.manual_seed(seed)
 
     if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(
-            seed
-        )
+        torch.cuda.manual_seed_all(seed)
 
 
 def _prefix_indices(
@@ -242,24 +185,16 @@ def _make_training_indices(
     epoch_seed: int,
 ) -> Iterator[int]:
     if num_samples <= 0:
-        raise ValueError(
-            "num_samples must be positive."
-        )
+        raise ValueError("num_samples must be positive.")
 
-    if num_samples > len(
-        dataset
-    ):
-        raise ValueError(
-            "num_samples exceeds dataset size."
-        )
+    if num_samples > len(dataset):
+        raise ValueError("num_samples exceeds dataset size.")
 
-    all_indices = (
-        iter_chunk_shuffled_indices(
-            dataset,
-            seed=epoch_seed,
-            shuffle_chunks=True,
-            shuffle_within_chunks=True,
-        )
+    all_indices = iter_chunk_shuffled_indices(
+        dataset,
+        seed=epoch_seed,
+        shuffle_chunks=True,
+        shuffle_within_chunks=True,
     )
 
     return _prefix_indices(
@@ -274,29 +209,17 @@ def _make_sequential_indices(
     num_samples: int | None = None,
 ) -> range:
     if num_samples is None:
-        num_samples = len(
-            dataset
-        )
+        num_samples = len(dataset)
 
-    num_samples = int(
-        num_samples
-    )
+    num_samples = int(num_samples)
 
     if num_samples <= 0:
-        raise ValueError(
-            "num_samples must be positive."
-        )
+        raise ValueError("num_samples must be positive.")
 
-    if num_samples > len(
-        dataset
-    ):
-        raise ValueError(
-            "num_samples exceeds dataset size."
-        )
+    if num_samples > len(dataset):
+        raise ValueError("num_samples exceeds dataset size.")
 
-    return range(
-        num_samples
-    )
+    return range(num_samples)
 
 
 def iter_tensor_batches(
@@ -328,68 +251,40 @@ def iter_tensor_batches(
         retained for evaluation metadata/raw targets.
     """
     if batch_size <= 0:
-        raise ValueError(
-            "batch_size must be positive."
-        )
+        raise ValueError("batch_size must be positive.")
 
     batch_items: list[dict] = []
 
     for index in indices:
-        raw_item = dataset[
-            int(
-                index
-            )
-        ]
+        raw_item = dataset[int(index)]
 
         prepared = prepare_model_item(
             raw_item,
             stats,
         )
 
-        batch_items.append(
-            prepared
-        )
+        batch_items.append(prepared)
 
-        if len(
-            batch_items
-        ) == batch_size:
+        if len(batch_items) == batch_size:
             inputs = np.stack(
-                [
-                    item[
-                        "input"
-                    ]
-                    for item
-                    in batch_items
-                ],
+                [item["input"] for item in batch_items],
                 axis=0,
             )
 
             targets = np.stack(
-                [
-                    item[
-                        "target"
-                    ]
-                    for item
-                    in batch_items
-                ],
+                [item["target"] for item in batch_items],
                 axis=0,
             )
 
             yield (
-                torch.from_numpy(
-                    inputs
-                ).to(
+                torch.from_numpy(inputs).to(
                     device=device,
                     dtype=torch.float32,
                 ),
-
-                torch.from_numpy(
-                    targets
-                ).to(
+                torch.from_numpy(targets).to(
                     device=device,
                     dtype=torch.float32,
                 ),
-
                 batch_items,
             )
 
@@ -397,42 +292,24 @@ def iter_tensor_batches(
 
     if batch_items:
         inputs = np.stack(
-            [
-                item[
-                    "input"
-                ]
-                for item
-                in batch_items
-            ],
+            [item["input"] for item in batch_items],
             axis=0,
         )
 
         targets = np.stack(
-            [
-                item[
-                    "target"
-                ]
-                for item
-                in batch_items
-            ],
+            [item["target"] for item in batch_items],
             axis=0,
         )
 
         yield (
-            torch.from_numpy(
-                inputs
-            ).to(
+            torch.from_numpy(inputs).to(
                 device=device,
                 dtype=torch.float32,
             ),
-
-            torch.from_numpy(
-                targets
-            ).to(
+            torch.from_numpy(targets).to(
                 device=device,
                 dtype=torch.float32,
             ),
-
             batch_items,
         )
 
@@ -465,9 +342,7 @@ def train_one_epoch(
     squared_error_sum = 0.0
     element_count = 0
 
-    loss_function = nn.MSELoss(
-        reduction="mean"
-    )
+    loss_function = nn.MSELoss(reduction="mean")
 
     for (
         inputs,
@@ -480,18 +355,11 @@ def train_one_epoch(
         batch_size=batch_size,
         device=device,
     ):
-        optimizer.zero_grad(
-            set_to_none=True
-        )
+        optimizer.zero_grad(set_to_none=True)
 
-        predictions = model(
-            inputs
-        )
+        predictions = model(inputs)
 
-        if (
-            predictions.shape
-            != targets.shape
-        ):
+        if predictions.shape != targets.shape:
             raise ValueError(
                 "Model prediction and target "
                 "shapes differ: "
@@ -504,50 +372,29 @@ def train_one_epoch(
             targets,
         )
 
-        if not torch.isfinite(
-            loss
-        ):
-            raise FloatingPointError(
-                "Non-finite training loss."
-            )
+        if not torch.isfinite(loss):
+            raise FloatingPointError("Non-finite training loss.")
 
         loss.backward()
 
         torch.nn.utils.clip_grad_norm_(
             model.parameters(),
-            max_norm=(
-                gradient_clip_norm
-            ),
+            max_norm=(gradient_clip_norm),
         )
 
         optimizer.step()
 
         with torch.no_grad():
-            difference = (
-                predictions
-                - targets
-            )
+            difference = predictions - targets
 
-            squared_error_sum += float(
-                torch.sum(
-                    difference
-                    * difference
-                ).item()
-            )
+            squared_error_sum += float(torch.sum(difference * difference).item())
 
-            element_count += int(
-                difference.numel()
-            )
+            element_count += int(difference.numel())
 
     if element_count == 0:
-        raise RuntimeError(
-            "Training epoch processed zero elements."
-        )
+        raise RuntimeError("Training epoch processed zero elements.")
 
-    return (
-        squared_error_sum
-        / element_count
-    )
+    return squared_error_sum / element_count
 
 
 def evaluate_normalized_mse(
@@ -586,35 +433,18 @@ def evaluate_normalized_mse(
             batch_size=batch_size,
             device=device,
         ):
-            predictions = model(
-                inputs
-            )
+            predictions = model(inputs)
 
-            difference = (
-                predictions
-                - targets
-            )
+            difference = predictions - targets
 
-            squared_error_sum += float(
-                torch.sum(
-                    difference
-                    * difference
-                ).item()
-            )
+            squared_error_sum += float(torch.sum(difference * difference).item())
 
-            element_count += int(
-                difference.numel()
-            )
+            element_count += int(difference.numel())
 
     if element_count == 0:
-        raise RuntimeError(
-            "Validation processed zero elements."
-        )
+        raise RuntimeError("Validation processed zero elements.")
 
-    return (
-        squared_error_sum
-        / element_count
-    )
+    return squared_error_sum / element_count
 
 
 class EarlyStopping:
@@ -630,51 +460,29 @@ class EarlyStopping:
         *,
         patience: int,
         min_delta: float,
-        checkpoint_path: (
-            str
-            | Path
-            | None
-        ) = None,
+        checkpoint_path: str | Path | None = None,
     ) -> None:
         if patience <= 0:
-            raise ValueError(
-                "patience must be positive."
-            )
+            raise ValueError("patience must be positive.")
 
         if min_delta < 0.0:
-            raise ValueError(
-                "min_delta cannot be negative."
-            )
+            raise ValueError("min_delta cannot be negative.")
 
-        self.patience = int(
-            patience
-        )
+        self.patience = int(patience)
 
-        self.min_delta = float(
-            min_delta
-        )
+        self.min_delta = float(min_delta)
 
         self.checkpoint_path = (
-            Path(
-                checkpoint_path
-            )
-            if checkpoint_path
-            is not None
-            else None
+            Path(checkpoint_path) if checkpoint_path is not None else None
         )
 
-        self.best_value = float(
-            "inf"
-        )
+        self.best_value = float("inf")
 
         self.best_epoch = -1
 
         self.bad_epochs = 0
 
-        self.best_state: (
-            dict
-            | None
-        ) = None
+        self.best_state: dict | None = None
 
     def update(
         self,
@@ -688,46 +496,26 @@ class EarlyStopping:
 
         Returns True when training should stop.
         """
-        value = float(
-            value
-        )
+        value = float(value)
 
-        if not np.isfinite(
-            value
-        ):
-            raise FloatingPointError(
-                "Validation metric is non-finite."
-            )
+        if not np.isfinite(value):
+            raise FloatingPointError("Validation metric is non-finite.")
 
-        improved = (
-            value
-            < (
-                self.best_value
-                - self.min_delta
-            )
-        )
+        improved = value < (self.best_value - self.min_delta)
 
         if improved:
             self.best_value = value
 
-            self.best_epoch = int(
-                epoch
-            )
+            self.best_epoch = int(epoch)
 
             self.bad_epochs = 0
 
             self.best_state = {
-                key: value.detach()
-                .cpu()
-                .clone()
-                for key, value
-                in model.state_dict().items()
+                key: value.detach().cpu().clone()
+                for key, value in model.state_dict().items()
             }
 
-            if (
-                self.checkpoint_path
-                is not None
-            ):
+            if self.checkpoint_path is not None:
                 self.checkpoint_path.parent.mkdir(
                     parents=True,
                     exist_ok=True,
@@ -735,17 +523,9 @@ class EarlyStopping:
 
                 torch.save(
                     {
-                        "epoch": (
-                            self.best_epoch
-                        ),
-
-                        "validation_mse": (
-                            self.best_value
-                        ),
-
-                        "model_state_dict": (
-                            self.best_state
-                        ),
+                        "epoch": (self.best_epoch),
+                        "validation_mse": (self.best_value),
+                        "model_state_dict": (self.best_state),
                     },
                     self.checkpoint_path,
                 )
@@ -754,23 +534,16 @@ class EarlyStopping:
 
         self.bad_epochs += 1
 
-        return (
-            self.bad_epochs
-            >= self.patience
-        )
+        return self.bad_epochs >= self.patience
 
     def restore(
         self,
         model: nn.Module,
     ) -> None:
         if self.best_state is None:
-            raise RuntimeError(
-                "No best model state is available."
-            )
+            raise RuntimeError("No best model state is available.")
 
-        model.load_state_dict(
-            self.best_state
-        )
+        model.load_state_dict(self.best_state)
 
 
 def train_with_early_stopping(
@@ -783,11 +556,7 @@ def train_with_early_stopping(
     num_train_samples: int,
     config: TrainingConfig,
     device: torch.device,
-    checkpoint_path: (
-        str
-        | Path
-        | None
-    ) = None,
+    checkpoint_path: str | Path | None = None,
 ) -> TrainingResult:
     """
     Train the baseline using only source train + source validation.
@@ -795,20 +564,12 @@ def train_with_early_stopping(
     OOD datasets are intentionally absent from this API.
     """
     if num_train_samples <= 0:
-        raise ValueError(
-            "num_train_samples must be positive."
-        )
+        raise ValueError("num_train_samples must be positive.")
 
-    if num_train_samples > len(
-        train_dataset
-    ):
-        raise ValueError(
-            "num_train_samples exceeds training dataset."
-        )
+    if num_train_samples > len(train_dataset):
+        raise ValueError("num_train_samples exceeds training dataset.")
 
-    model.to(
-        device
-    )
+    model.to(device)
 
     optimizer = torch.optim.AdamW(
         model.parameters(),
@@ -817,126 +578,63 @@ def train_with_early_stopping(
     )
 
     stopper = EarlyStopping(
-        patience=(
-            config
-            .early_stopping_patience
-        ),
-
-        min_delta=(
-            config
-            .early_stopping_min_delta
-        ),
-
-        checkpoint_path=(
-            checkpoint_path
-        ),
+        patience=(config.early_stopping_patience),
+        min_delta=(config.early_stopping_min_delta),
+        checkpoint_path=(checkpoint_path),
     )
 
-    history: list[
-        dict[str, float]
-    ] = []
+    history: list[dict[str, float]] = []
 
     stopped_early = False
 
-    for epoch in range(
-        config.maximum_epochs
-    ):
-        epoch_seed = (
-            int(
-                model_seed
-            )
-            + epoch
-        )
+    for epoch in range(config.maximum_epochs):
+        epoch_seed = int(model_seed) + epoch
 
         train_mse = train_one_epoch(
             model,
             train_dataset,
             stats,
             optimizer,
-
             device=device,
-
-            batch_size=(
-                config.batch_size
-            ),
-
-            num_samples=(
-                num_train_samples
-            ),
-
-            epoch_seed=(
-                epoch_seed
-            ),
-
-            gradient_clip_norm=(
-                config
-                .gradient_clip_norm
-            ),
+            batch_size=(config.batch_size),
+            num_samples=(num_train_samples),
+            epoch_seed=(epoch_seed),
+            gradient_clip_norm=(config.gradient_clip_norm),
         )
 
-        validation_mse = (
-            evaluate_normalized_mse(
-                model,
-                validation_dataset,
-                stats,
-
-                device=device,
-
-                batch_size=(
-                    config.batch_size
-                ),
-            )
+        validation_mse = evaluate_normalized_mse(
+            model,
+            validation_dataset,
+            stats,
+            device=device,
+            batch_size=(config.batch_size),
         )
 
         history.append(
             {
-                "epoch": float(
-                    epoch
-                ),
-
-                "train_normalized_mse": float(
-                    train_mse
-                ),
-
-                "validation_normalized_mse": float(
-                    validation_mse
-                ),
+                "epoch": float(epoch),
+                "train_normalized_mse": float(train_mse),
+                "validation_normalized_mse": float(validation_mse),
             }
         )
 
-        should_stop = (
-            stopper.update(
-                validation_mse,
-                epoch=epoch,
-                model=model,
-            )
+        should_stop = stopper.update(
+            validation_mse,
+            epoch=epoch,
+            model=model,
         )
 
         if should_stop:
             stopped_early = True
             break
 
-    stopper.restore(
-        model
-    )
+    stopper.restore(model)
 
     return TrainingResult(
-        best_epoch=(
-            stopper.best_epoch
-        ),
-
-        best_validation_mse=(
-            stopper.best_value
-        ),
-
-        epochs_completed=len(
-            history
-        ),
-
-        stopped_early=(
-            stopped_early
-        ),
-
+        best_epoch=(stopper.best_epoch),
+        best_validation_mse=(stopper.best_value),
+        epochs_completed=len(history),
+        stopped_early=(stopped_early),
         history=history,
     )
 
@@ -962,8 +660,7 @@ def _spectral_angle_rows(
     )
 
     dot = np.sum(
-        prediction
-        * target,
+        prediction * target,
         axis=1,
     )
 
@@ -977,40 +674,19 @@ def _spectral_angle_rows(
         axis=1,
     )
 
-    denominator = (
-        prediction_norm
-        * target_norm
-    )
+    denominator = prediction_norm * target_norm
 
     result = np.full(
-        prediction.shape[
-            0
-        ],
+        prediction.shape[0],
         np.nan,
         dtype=np.float64,
     )
 
-    valid = (
-        denominator
-        > np.finfo(
-            np.float64
-        ).eps
-    )
+    valid = denominator > np.finfo(np.float64).eps
 
-    cosine = np.zeros_like(
-        dot
-    )
+    cosine = np.zeros_like(dot)
 
-    cosine[
-        valid
-    ] = (
-        dot[
-            valid
-        ]
-        / denominator[
-            valid
-        ]
-    )
+    cosine[valid] = dot[valid] / denominator[valid]
 
     cosine = np.clip(
         cosine,
@@ -1018,13 +694,7 @@ def _spectral_angle_rows(
         1.0,
     )
 
-    result[
-        valid
-    ] = np.arccos(
-        cosine[
-            valid
-        ]
-    )
+    result[valid] = np.arccos(cosine[valid])
 
     return result
 
@@ -1043,39 +713,26 @@ def _row_metrics(
         dtype=np.float64,
     )
 
-    if (
-        prediction.shape
-        != target.shape
-    ):
-        raise ValueError(
-            "Prediction and target shapes differ."
-        )
+    if prediction.shape != target.shape:
+        raise ValueError("Prediction and target shapes differ.")
 
-    difference = (
-        prediction
-        - target
-    )
+    difference = prediction - target
 
     rmse_values = np.sqrt(
         np.mean(
-            difference
-            * difference,
+            difference * difference,
             axis=1,
         )
     )
 
     mae_values = np.mean(
-        np.abs(
-            difference
-        ),
+        np.abs(difference),
         axis=1,
     )
 
-    angle_values = (
-        _spectral_angle_rows(
-            prediction,
-            target,
-        )
+    angle_values = _spectral_angle_rows(
+        prediction,
+        target,
     )
 
     return {
@@ -1093,57 +750,27 @@ def _summarize_metric(
         dtype=np.float64,
     )
 
-    finite = values[
-        np.isfinite(
-            values
-        )
-    ]
+    finite = values[np.isfinite(values)]
 
     if finite.size == 0:
         return {
-            "mean": float(
-                "nan"
-            ),
-            "median": float(
-                "nan"
-            ),
-            "std": float(
-                "nan"
-            ),
-            "p05": float(
-                "nan"
-            ),
-            "p95": float(
-                "nan"
-            ),
+            "mean": float("nan"),
+            "median": float("nan"),
+            "std": float("nan"),
+            "p05": float("nan"),
+            "p95": float("nan"),
         }
 
     return {
-        "mean": float(
-            np.mean(
-                finite
-            )
-        ),
-
-        "median": float(
-            np.median(
-                finite
-            )
-        ),
-
-        "std": float(
-            np.std(
-                finite
-            )
-        ),
-
+        "mean": float(np.mean(finite)),
+        "median": float(np.median(finite)),
+        "std": float(np.std(finite)),
         "p05": float(
             np.percentile(
                 finite,
                 5.0,
             )
         ),
-
         "p95": float(
             np.percentile(
                 finite,
@@ -1163,79 +790,33 @@ def _masked_metrics_one_sample(
         dtype=bool,
     )
 
-    if not np.any(
-        mask
-    ):
+    if not np.any(mask):
         return {
-            "rmse": float(
-                "nan"
-            ),
-            "mae": float(
-                "nan"
-            ),
-            "spectral_angle": float(
-                "nan"
-            ),
+            "rmse": float("nan"),
+            "mae": float("nan"),
+            "spectral_angle": float("nan"),
         }
 
-    prediction_region = (
-        np.asarray(
-            prediction,
-            dtype=np.float64,
-        )[
-            mask
-        ]
-    )
+    prediction_region = np.asarray(
+        prediction,
+        dtype=np.float64,
+    )[mask]
 
-    target_region = (
-        np.asarray(
-            target,
-            dtype=np.float64,
-        )[
-            mask
-        ]
-    )
+    target_region = np.asarray(
+        target,
+        dtype=np.float64,
+    )[mask]
 
-    difference = (
-        prediction_region
-        - target_region
-    )
+    difference = prediction_region - target_region
 
-    rmse_value = float(
-        np.sqrt(
-            np.mean(
-                difference
-                * difference
-            )
-        )
-    )
+    rmse_value = float(np.sqrt(np.mean(difference * difference)))
 
-    mae_value = float(
-        np.mean(
-            np.abs(
-                difference
-            )
-        )
-    )
+    mae_value = float(np.mean(np.abs(difference)))
 
-    denominator = (
-        np.linalg.norm(
-            prediction_region
-        )
-        * np.linalg.norm(
-            target_region
-        )
-    )
+    denominator = np.linalg.norm(prediction_region) * np.linalg.norm(target_region)
 
-    if (
-        denominator
-        <= np.finfo(
-            np.float64
-        ).eps
-    ):
-        angle = float(
-            "nan"
-        )
+    if denominator <= np.finfo(np.float64).eps:
+        angle = float("nan")
 
     else:
         cosine = float(
@@ -1254,11 +835,7 @@ def _masked_metrics_one_sample(
             )
         )
 
-        angle = float(
-            np.arccos(
-                cosine
-            )
-        )
+        angle = float(np.arccos(cosine))
 
     return {
         "rmse": rmse_value,
@@ -1328,30 +905,15 @@ def evaluate_model(
             batch_size=batch_size,
             device=device,
         ):
-            normalized_predictions = (
-                model(
-                    inputs
-                )
-                .detach()
-                .cpu()
-                .numpy()
-            )
+            normalized_predictions = model(inputs).detach().cpu().numpy()
 
-            predictions = (
-                denormalize_target(
-                    normalized_predictions,
-                    stats,
-                )
+            predictions = denormalize_target(
+                normalized_predictions,
+                stats,
             )
 
             targets = np.stack(
-                [
-                    item[
-                        "raw_target"
-                    ]
-                    for item
-                    in prepared_items
-                ],
+                [item["raw_target"] for item in prepared_items],
                 axis=0,
             ).astype(
                 np.float32,
@@ -1360,122 +922,54 @@ def evaluate_model(
 
             # Shape:
             # (B, 1, L) -> (B, L)
-            predictions_2d = (
-                predictions[
-                    :,
-                    0,
-                    :
-                ]
-            )
+            predictions_2d = predictions[:, 0, :]
 
-            targets_2d = (
-                targets[
-                    :,
-                    0,
-                    :
-                ]
-            )
+            targets_2d = targets[:, 0, :]
 
             metrics = _row_metrics(
                 predictions_2d,
                 targets_2d,
             )
 
-            for metric_name in (
-                full_metric_values
-            ):
-                full_metric_values[
-                    metric_name
-                ].extend(
-                    metrics[
-                        metric_name
-                    ].tolist()
-                )
+            for metric_name in full_metric_values:
+                full_metric_values[metric_name].extend(metrics[metric_name].tolist())
 
-            for local_index, item in enumerate(
-                prepared_items
-            ):
+            for local_index, item in enumerate(prepared_items):
                 mask = np.asarray(
-                    item[
-                        "observation_mask"
-                    ],
+                    item["observation_mask"],
                     dtype=bool,
                 )
 
-                observed = (
-                    _masked_metrics_one_sample(
-                        predictions_2d[
-                            local_index
-                        ],
-
-                        targets_2d[
-                            local_index
-                        ],
-
-                        mask,
-                    )
+                observed = _masked_metrics_one_sample(
+                    predictions_2d[local_index],
+                    targets_2d[local_index],
+                    mask,
                 )
 
-                for metric_name in (
-                    observed_metric_values
-                ):
-                    observed_metric_values[
-                        metric_name
-                    ].append(
-                        observed[
-                            metric_name
-                        ]
-                    )
+                for metric_name in observed_metric_values:
+                    observed_metric_values[metric_name].append(observed[metric_name])
 
-                missing_mask = (
-                    ~mask
-                )
+                missing_mask = ~mask
 
-                if np.any(
-                    missing_mask
-                ):
+                if np.any(missing_mask):
                     saw_missing_values = True
 
-                    unobserved = (
-                        _masked_metrics_one_sample(
-                            predictions_2d[
-                                local_index
-                            ],
-
-                            targets_2d[
-                                local_index
-                            ],
-
-                            missing_mask,
-                        )
+                    unobserved = _masked_metrics_one_sample(
+                        predictions_2d[local_index],
+                        targets_2d[local_index],
+                        missing_mask,
                     )
 
-                    for metric_name in (
-                        unobserved_metric_values
-                    ):
-                        unobserved_metric_values[
-                            metric_name
-                        ].append(
-                            unobserved[
-                                metric_name
-                            ]
+                    for metric_name in unobserved_metric_values:
+                        unobserved_metric_values[metric_name].append(
+                            unobserved[metric_name]
                         )
 
                 else:
-                    for metric_name in (
-                        unobserved_metric_values
-                    ):
-                        unobserved_metric_values[
-                            metric_name
-                        ].append(
-                            float(
-                                "nan"
-                            )
-                        )
+                    for metric_name in unobserved_metric_values:
+                        unobserved_metric_values[metric_name].append(float("nan"))
 
-            processed_samples += len(
-                prepared_items
-            )
+            processed_samples += len(prepared_items)
 
     result = {
         "domain_name": getattr(
@@ -1483,44 +977,22 @@ def evaluate_model(
             "domain_name",
             "unknown",
         ),
-
-        "num_samples": int(
-            processed_samples
-        ),
-
+        "num_samples": int(processed_samples),
         "metrics": {
-            name: _summarize_metric(
-                np.asarray(
-                    values
-                )
-            )
-            for name, values
-            in full_metric_values.items()
+            name: _summarize_metric(np.asarray(values))
+            for name, values in full_metric_values.items()
         },
     }
 
     if saw_missing_values:
-        result[
-            "spectral_regions"
-        ] = {
+        result["spectral_regions"] = {
             "observed": {
-                name: _summarize_metric(
-                    np.asarray(
-                        values
-                    )
-                )
-                for name, values
-                in observed_metric_values.items()
+                name: _summarize_metric(np.asarray(values))
+                for name, values in observed_metric_values.items()
             },
-
             "unobserved": {
-                name: _summarize_metric(
-                    np.asarray(
-                        values
-                    )
-                )
-                for name, values
-                in unobserved_metric_values.items()
+                name: _summarize_metric(np.asarray(values))
+                for name, values in unobserved_metric_values.items()
             },
         }
 
@@ -1531,9 +1003,7 @@ def save_training_artifacts(
     output_dir: str | Path,
     *,
     model: nn.Module,
-    normalization_stats: (
-        NormalizationStats
-    ),
+    normalization_stats: NormalizationStats,
     training_config: TrainingConfig,
     training_result: TrainingResult,
     model_seed: int,
@@ -1541,9 +1011,7 @@ def save_training_artifacts(
     """
     Persist everything needed to reproduce one trained baseline.
     """
-    output_dir = Path(
-        output_dir
-    )
+    output_dir = Path(output_dir)
 
     output_dir.mkdir(
         parents=True,
@@ -1552,14 +1020,10 @@ def save_training_artifacts(
 
     torch.save(
         model.state_dict(),
-        output_dir
-        / "model.pt",
+        output_dir / "model.pt",
     )
 
-    with (
-        output_dir
-        / "normalization.json"
-    ).open(
+    with (output_dir / "normalization.json").open(
         "w",
         encoding="utf-8",
     ) as handle:
@@ -1570,30 +1034,15 @@ def save_training_artifacts(
             sort_keys=True,
         )
 
-        handle.write(
-            "\n"
-        )
+        handle.write("\n")
 
     metadata = {
-        "model_seed": int(
-            model_seed
-        ),
-
-        "training_config": (
-            asdict(
-                training_config
-            )
-        ),
-
-        "training_result": (
-            training_result.to_dict()
-        ),
+        "model_seed": int(model_seed),
+        "training_config": (asdict(training_config)),
+        "training_result": (training_result.to_dict()),
     }
 
-    with (
-        output_dir
-        / "training.json"
-    ).open(
+    with (output_dir / "training.json").open(
         "w",
         encoding="utf-8",
     ) as handle:
@@ -1604,6 +1053,4 @@ def save_training_artifacts(
             sort_keys=True,
         )
 
-        handle.write(
-            "\n"
-        )
+        handle.write("\n")

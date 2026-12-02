@@ -5,7 +5,6 @@ from pathlib import Path
 
 import numpy as np
 
-
 ROOT = Path("data/carsbench_smoke")
 
 A_DOMAIN = ROOT / "A_typical"
@@ -21,14 +20,10 @@ def load_domain_batches(
 ) -> dict[str, np.ndarray]:
     batch_dir = domain_root / "batches"
 
-    files = sorted(
-        batch_dir.glob("batch_*.npz")
-    )
+    files = sorted(batch_dir.glob("batch_*.npz"))
 
     if not files:
-        raise FileNotFoundError(
-            f"No batch files found in {batch_dir}"
-        )
+        raise FileNotFoundError(f"No batch files found in {batch_dir}")
 
     collected: dict[
         str,
@@ -49,27 +44,20 @@ def load_domain_batches(
 
             for key in data.files:
                 if key in SKIP_ARRAY_KEYS:
-                    print(
-                        f"  skipping object metadata key: {key}"
-                    )
+                    print(f"  skipping object metadata key: {key}")
                     continue
 
                 collected.setdefault(
                     key,
                     [],
-                ).append(
-                    np.asarray(
-                        data[key]
-                    )
-                )
+                ).append(np.asarray(data[key]))
 
     return {
         key: np.concatenate(
             arrays,
             axis=0,
         )
-        for key, arrays
-        in collected.items()
+        for key, arrays in collected.items()
     }
 
 
@@ -79,8 +67,7 @@ def require_key(
 ) -> np.ndarray:
     if key not in data:
         raise KeyError(
-            f"Required key {key!r} not found. "
-            f"Available keys: {sorted(data.keys())}"
+            f"Required key {key!r} not found. " f"Available keys: {sorted(data.keys())}"
         )
 
     return data[key]
@@ -110,12 +97,7 @@ def check_array_shapes(
         "observation_mask",
     )
 
-    assert (
-        axis.shape
-        == spectrum.shape
-        == target.shape
-        == mask.shape
-    )
+    assert axis.shape == spectrum.shape == target.shape == mask.shape
 
     assert axis.ndim == 2
 
@@ -212,9 +194,7 @@ def check_axis(
         a_axis.shape[1],
     )
 
-    print(
-        "A/F physical axes are identical."
-    )
+    print("A/F physical axes are identical.")
 
 
 def check_observation_masks(
@@ -249,13 +229,9 @@ def check_observation_masks(
     assert a_mask.dtype == np.bool_
     assert f_mask.dtype == np.bool_
 
-    assert np.all(
-        a_mask
-    )
+    assert np.all(a_mask)
 
-    assert np.any(
-        ~f_mask
-    )
+    assert np.any(~f_mask)
 
     unique_masks = np.unique(
         f_mask,
@@ -271,9 +247,7 @@ def check_observation_masks(
 
     print(
         "A all observed:",
-        bool(
-            np.all(a_mask)
-        ),
+        bool(np.all(a_mask)),
     )
 
     print(
@@ -283,13 +257,7 @@ def check_observation_masks(
 
     print(
         "F observed-point counts:",
-        sorted(
-            {
-                int(value)
-                for value
-                in observed_counts
-            }
-        ),
+        sorted({int(value) for value in observed_counts}),
     )
 
 
@@ -311,14 +279,9 @@ def check_masked_input(
     print("MASKED F INPUT")
     print("=" * 72)
 
-    assert np.all(
-        spectrum[~mask]
-        == 0.0
-    )
+    assert np.all(spectrum[~mask] == 0.0)
 
-    print(
-        "All unobserved F input coordinates are exactly zero."
-    )
+    print("All unobserved F input coordinates are exactly zero.")
 
 
 def check_full_target(
@@ -339,31 +302,18 @@ def check_full_target(
     print("FULL RAMAN TARGET")
     print("=" * 72)
 
-    outside_target = np.abs(
-        target[~mask]
-    )
+    outside_target = np.abs(target[~mask])
 
-    assert np.any(
-        outside_target
-        > 1e-12
-    )
+    assert np.any(outside_target > 1e-12)
 
-    nonzero_fraction = float(
-        np.mean(
-            outside_target
-            > 1e-12
-        )
-    )
+    nonzero_fraction = float(np.mean(outside_target > 1e-12))
 
     print(
-        "Fraction of unobserved coordinates containing "
-        "nonzero Raman target signal:",
+        "Fraction of unobserved coordinates containing " "nonzero Raman target signal:",
         nonzero_fraction,
     )
 
-    print(
-        "Raman target remains defined outside the observed window."
-    )
+    print("Raman target remains defined outside the observed window.")
 
 
 def get_manifest_value(
@@ -379,17 +329,13 @@ def get_manifest_value(
     if key in manifest:
         return manifest[key]
 
-    extra = manifest.get(
-        "extra"
-    )
+    extra = manifest.get("extra")
 
     if isinstance(
         extra,
         dict,
     ):
-        return extra.get(
-            key
-        )
+        return extra.get(key)
 
     return None
 
@@ -398,55 +344,38 @@ def check_manifest(
     domain_root: Path,
     expected_observation_policy: str,
 ) -> None:
-    path = (
-        domain_root
-        / "manifest.json"
-    )
+    path = domain_root / "manifest.json"
 
     if not path.exists():
-        raise FileNotFoundError(
-            f"Manifest not found: {path}"
-        )
+        raise FileNotFoundError(f"Manifest not found: {path}")
 
     with path.open(
         "r",
         encoding="utf-8",
     ) as handle:
-        manifest = json.load(
-            handle
-        )
+        manifest = json.load(handle)
 
-    physical_axis_policy = (
-        get_manifest_value(
-            manifest,
-            "physical_axis_policy",
-        )
+    physical_axis_policy = get_manifest_value(
+        manifest,
+        "physical_axis_policy",
     )
 
-    observation_policy = (
-        get_manifest_value(
-            manifest,
-            "observation_policy",
-        )
+    observation_policy = get_manifest_value(
+        manifest,
+        "observation_policy",
     )
 
-    observation_representation = (
-        get_manifest_value(
-            manifest,
-            "observation_representation",
-        )
+    observation_representation = get_manifest_value(
+        manifest,
+        "observation_representation",
     )
 
     print()
-    print(
-        f"Manifest: {domain_root.name}"
-    )
+    print(f"Manifest: {domain_root.name}")
 
     print(
         "  top-level keys:",
-        sorted(
-            manifest.keys()
-        ),
+        sorted(manifest.keys()),
     )
 
     if isinstance(
@@ -455,9 +384,7 @@ def check_manifest(
     ):
         print(
             "  extra keys:",
-            sorted(
-                manifest["extra"].keys()
-            ),
+            sorted(manifest["extra"].keys()),
         )
 
     print(
@@ -477,11 +404,9 @@ def check_manifest(
 
     # Detect manifests produced by the old generator explicitly.
     if physical_axis_policy is None:
-        old_axis_policy = (
-            get_manifest_value(
-                manifest,
-                "axis_policy",
-            )
+        old_axis_policy = get_manifest_value(
+            manifest,
+            "axis_policy",
         )
 
         if old_axis_policy is not None:
@@ -497,35 +422,20 @@ def check_manifest(
             "Inspect the printed manifest keys above."
         )
 
-    assert (
-        physical_axis_policy
-        == "physical_spectral_axis_fixed_within_domain"
-    )
+    assert physical_axis_policy == "physical_spectral_axis_fixed_within_domain"
 
-    assert (
-        observation_policy
-        == expected_observation_policy
-    )
+    assert observation_policy == expected_observation_policy
 
-    assert (
-        observation_representation
-        == "canonical_grid_plus_binary_mask"
-    )
+    assert observation_representation == "canonical_grid_plus_binary_mask"
 
 
 def main() -> None:
     if not ROOT.exists():
-        raise FileNotFoundError(
-            f"{ROOT} does not exist."
-        )
+        raise FileNotFoundError(f"{ROOT} does not exist.")
 
-    a_data = load_domain_batches(
-        A_DOMAIN
-    )
+    a_data = load_domain_batches(A_DOMAIN)
 
-    f_data = load_domain_batches(
-        F_DOMAIN
-    )
+    f_data = load_domain_batches(F_DOMAIN)
 
     check_array_shapes(
         a_data,
@@ -547,35 +457,23 @@ def main() -> None:
         f_data,
     )
 
-    check_masked_input(
-        f_data
-    )
+    check_masked_input(f_data)
 
-    check_full_target(
-        f_data
-    )
+    check_full_target(f_data)
 
     check_manifest(
         A_DOMAIN,
-        (
-            "full_observation_on_fixed_"
-            "canonical_axis"
-        ),
+        ("full_observation_on_fixed_" "canonical_axis"),
     )
 
     check_manifest(
         F_DOMAIN,
-        (
-            "observation_window_varies_per_"
-            "sample_on_fixed_canonical_axis"
-        ),
+        ("observation_window_varies_per_" "sample_on_fixed_canonical_axis"),
     )
 
     print()
     print("=" * 72)
-    print(
-        "SMOKE DATASET VALIDATION PASSED"
-    )
+    print("SMOKE DATASET VALIDATION PASSED")
     print("=" * 72)
 
 

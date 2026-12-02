@@ -59,9 +59,7 @@ def apply_axis_warp(
         len(axis),
     )
 
-    warp = float(warp_amplitude) * (
-        x**2 - np.mean(x**2)
-    )
+    warp = float(warp_amplitude) * (x**2 - np.mean(x**2))
 
     return axis + warp
 
@@ -112,9 +110,7 @@ def apply_calibration_distortion(
     )
 
     if np.any(np.diff(reported_axis) <= 0):
-        raise ValueError(
-            "Calibration distortion produced a non-monotonic axis."
-        )
+        raise ValueError("Calibration distortion produced a non-monotonic axis.")
 
     return reported_axis
 
@@ -173,25 +169,16 @@ def resample_miscalibrated_spectrum(
         dtype=np.float64,
     )
 
-    if not (
-        spectrum.shape
-        == nominal_axis.shape
-        == reported_axis.shape
-    ):
+    if not (spectrum.shape == nominal_axis.shape == reported_axis.shape):
         raise ValueError(
-            "spectrum, nominal_axis, and reported_axis "
-            "must have the same shape."
+            "spectrum, nominal_axis, and reported_axis " "must have the same shape."
         )
 
     if np.any(np.diff(nominal_axis) <= 0):
-        raise ValueError(
-            "nominal_axis must be strictly increasing."
-        )
+        raise ValueError("nominal_axis must be strictly increasing.")
 
     if np.any(np.diff(reported_axis) <= 0):
-        raise ValueError(
-            "reported_axis must be strictly increasing."
-        )
+        raise ValueError("reported_axis must be strictly increasing.")
 
     return np.interp(
         nominal_axis,

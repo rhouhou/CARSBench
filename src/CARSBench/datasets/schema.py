@@ -17,27 +17,16 @@ def _to_serializable(value: Any) -> Any:
         return value.item()
 
     if is_dataclass(value):
-        return _to_serializable(
-            asdict(value)
-        )
+        return _to_serializable(asdict(value))
 
     if isinstance(value, dict):
-        return {
-            key: _to_serializable(val)
-            for key, val in value.items()
-        }
+        return {key: _to_serializable(val) for key, val in value.items()}
 
     if isinstance(value, list):
-        return [
-            _to_serializable(val)
-            for val in value
-        ]
+        return [_to_serializable(val) for val in value]
 
     if isinstance(value, tuple):
-        return [
-            _to_serializable(val)
-            for val in value
-        ]
+        return [_to_serializable(val) for val in value]
 
     return value
 
@@ -56,16 +45,12 @@ class SampleMetadata:
 
     generator: str = "frequency"
 
-    parameters: Dict[str, Any] = field(
-        default_factory=dict
-    )
+    parameters: Dict[str, Any] = field(default_factory=dict)
 
     notes: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return _to_serializable(
-            asdict(self)
-        )
+        return _to_serializable(asdict(self))
 
 
 @dataclass
@@ -267,15 +252,12 @@ class SpectrumSample:
 
         if len(arr) != n:
             raise ValueError(
-                f"{name} has length {len(arr)}, "
-                f"expected {n} to match axis."
+                f"{name} has length {len(arr)}, " f"expected {n} to match axis."
             )
 
     @property
     def num_points(self) -> int:
-        return int(
-            len(self.axis)
-        )
+        return int(len(self.axis))
 
     @property
     def domain_name(self) -> str:
@@ -297,39 +279,17 @@ class SpectrumSample:
         if include_arrays:
             out.update(
                 {
-                    "axis": _to_serializable(
-                        self.axis
-                    ),
-                    "spectrum": _to_serializable(
-                        self.spectrum
-                    ),
-                    "raman_target": _to_serializable(
-                        self.raman_target
-                    ),
-                    "observation_mask": _to_serializable(
-                        self.observation_mask
-                    ),
-                    "clean_intensity": _to_serializable(
-                        self.clean_intensity
-                    ),
-                    "chi_r_real": _to_serializable(
-                        self.chi_r_real
-                    ),
-                    "chi_r_imag": _to_serializable(
-                        self.chi_r_imag
-                    ),
-                    "chi_nr_real": _to_serializable(
-                        self.chi_nr_real
-                    ),
-                    "chi_nr_imag": _to_serializable(
-                        self.chi_nr_imag
-                    ),
-                    "envelope": _to_serializable(
-                        self.envelope
-                    ),
-                    "baseline": _to_serializable(
-                        self.baseline
-                    ),
+                    "axis": _to_serializable(self.axis),
+                    "spectrum": _to_serializable(self.spectrum),
+                    "raman_target": _to_serializable(self.raman_target),
+                    "observation_mask": _to_serializable(self.observation_mask),
+                    "clean_intensity": _to_serializable(self.clean_intensity),
+                    "chi_r_real": _to_serializable(self.chi_r_real),
+                    "chi_r_imag": _to_serializable(self.chi_r_imag),
+                    "chi_nr_real": _to_serializable(self.chi_nr_real),
+                    "chi_nr_imag": _to_serializable(self.chi_nr_imag),
+                    "envelope": _to_serializable(self.envelope),
+                    "baseline": _to_serializable(self.baseline),
                 }
             )
 
@@ -347,15 +307,9 @@ class SpectrumSample:
             )
 
         out: Dict[str, Any] = {
-            "axis": _f32(
-                self.axis
-            ),
-            "spectrum": _f32(
-                self.spectrum
-            ),
-            "raman_target": _f32(
-                self.raman_target
-            ),
+            "axis": _f32(self.axis),
+            "spectrum": _f32(self.spectrum),
+            "raman_target": _f32(self.raman_target),
             "observation_mask": np.asarray(
                 self.observation_mask,
                 dtype=bool,
@@ -374,9 +328,7 @@ class SpectrumSample:
 
         for key, value in optional_arrays.items():
             if value is not None:
-                out[key] = _f32(
-                    value
-                )
+                out[key] = _f32(value)
 
         return out
 
@@ -390,84 +342,53 @@ class SampleBatch:
     samples: list[SpectrumSample]
 
     def __len__(self) -> int:
-        return len(
-            self.samples
-        )
+        return len(self.samples)
 
     def __iter__(self):
-        return iter(
-            self.samples
-        )
+        return iter(self.samples)
 
     def append(
         self,
         sample: SpectrumSample,
     ) -> None:
-        self.samples.append(
-            sample
-        )
+        self.samples.append(sample)
 
     def domain_names(
         self,
     ) -> list[str]:
-        return [
-            sample.domain_name
-            for sample in self.samples
-        ]
+        return [sample.domain_name for sample in self.samples]
 
     def sample_ids(
         self,
     ) -> list[str]:
-        return [
-            sample.sample_id
-            for sample in self.samples
-        ]
+        return [sample.sample_id for sample in self.samples]
 
     def to_metadata_table(
         self,
     ) -> list[dict]:
-        return [
-            sample.to_dict(
-                include_arrays=False
-            )
-            for sample in self.samples
-        ]
+        return [sample.to_dict(include_arrays=False) for sample in self.samples]
 
     def stack(
         self,
     ) -> Dict[str, np.ndarray]:
         if len(self.samples) == 0:
-            raise ValueError(
-                "Cannot stack an empty SampleBatch."
-            )
+            raise ValueError("Cannot stack an empty SampleBatch.")
 
         out = {
             "axis": np.stack(
-                [
-                    sample.axis
-                    for sample in self.samples
-                ],
+                [sample.axis for sample in self.samples],
                 axis=0,
             ),
             "spectrum": np.stack(
-                [
-                    sample.spectrum
-                    for sample in self.samples
-                ],
+                [sample.spectrum for sample in self.samples],
                 axis=0,
             ),
             "raman_target": np.stack(
-                [
-                    sample.raman_target
-                    for sample in self.samples
-                ],
+                [sample.raman_target for sample in self.samples],
                 axis=0,
             ),
             "observation_mask": np.stack(
-                [
-                    sample.observation_mask
-                    for sample in self.samples
-                ],
+                [sample.observation_mask for sample in self.samples],
                 axis=0,
             ),
         }
@@ -491,10 +412,7 @@ class SampleBatch:
                 for sample in self.samples
             ]
 
-            if all(
-                value is not None
-                for value in values
-            ):
+            if all(value is not None for value in values):
                 out[key] = np.stack(
                     values,
                     axis=0,

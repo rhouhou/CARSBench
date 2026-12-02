@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -7,17 +6,12 @@ from pathlib import Path
 
 import numpy as np
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 SPEC_PATH = ROOT / "specs" / "carsbench_v1.json"
 
 INPUT_PATH = (
-    ROOT
-    / "results"
-    / "cross_simulator"
-    / "crimson"
-    / "crimson_case5b_n5000_seed42.npz"
+    ROOT / "results" / "cross_simulator" / "crimson" / "crimson_case5b_n5000_seed42.npz"
 )
 
 INPUT_METADATA_PATH = (
@@ -96,25 +90,17 @@ def interpolate_rows(
     )
 
     if values.ndim != 2:
-        raise ValueError(
-            f"Expected 2-D spectra, got shape {values.shape}."
-        )
+        raise ValueError(f"Expected 2-D spectra, got shape {values.shape}.")
 
     if values.shape[1] != len(source_axis):
-        raise ValueError(
-            "Spectrum length does not match source axis."
-        )
+        raise ValueError("Spectrum length does not match source axis.")
 
     # No extrapolation is allowed.
     if target_axis[0] < source_axis[0]:
-        raise ValueError(
-            "Target axis begins below CRIMSON coverage."
-        )
+        raise ValueError("Target axis begins below CRIMSON coverage.")
 
     if target_axis[-1] > source_axis[-1]:
-        raise ValueError(
-            "Target axis extends above CRIMSON coverage."
-        )
+        raise ValueError("Target axis extends above CRIMSON coverage.")
 
     result = np.empty(
         (values.shape[0], len(target_axis)),
@@ -149,17 +135,11 @@ def main() -> None:
 
     canonical = spec["canonical_axis"]
 
-    nu_min = float(
-        canonical["nu_min_cm1"]
-    )
+    nu_min = float(canonical["nu_min_cm1"])
 
-    nu_max = float(
-        canonical["nu_max_cm1"]
-    )
+    nu_max = float(canonical["nu_max_cm1"])
 
-    num_points = int(
-        canonical["num_points"]
-    )
+    num_points = int(canonical["num_points"])
 
     canonical_axis = np.linspace(
         nu_min,
@@ -168,26 +148,17 @@ def main() -> None:
         dtype=np.float64,
     )
 
-    fingerprint_spec = (
-        spec["observation_windows"]["fingerprint"]
+    fingerprint_spec = spec["observation_windows"]["fingerprint"]
+
+    fingerprint_min = float(fingerprint_spec["nu_min_cm1"])
+
+    fingerprint_max = float(fingerprint_spec["nu_max_cm1"])
+
+    fingerprint_mask = (canonical_axis >= fingerprint_min) & (
+        canonical_axis <= fingerprint_max
     )
 
-    fingerprint_min = float(
-        fingerprint_spec["nu_min_cm1"]
-    )
-
-    fingerprint_max = float(
-        fingerprint_spec["nu_max_cm1"]
-    )
-
-    fingerprint_mask = (
-        (canonical_axis >= fingerprint_min)
-        & (canonical_axis <= fingerprint_max)
-    )
-
-    fingerprint_axis = (
-        canonical_axis[fingerprint_mask]
-    )
+    fingerprint_axis = canonical_axis[fingerprint_mask]
 
     print()
     print("CARSBench canonical axis")
@@ -239,14 +210,10 @@ def main() -> None:
         "raman",
     }
 
-    missing = required.difference(
-        data.files
-    )
+    missing = required.difference(data.files)
 
     if missing:
-        raise KeyError(
-            f"Missing arrays: {sorted(missing)}"
-        )
+        raise KeyError(f"Missing arrays: {sorted(missing)}")
 
     crimson_axis = np.asarray(
         data["wavenumber_cm1"],
@@ -278,21 +245,13 @@ def main() -> None:
     print("Raman:", crimson_raman.shape)
 
     if crimson_bcars.shape != crimson_raman.shape:
-        raise ValueError(
-            "CRIMSON BCARS and Raman shapes differ."
-        )
+        raise ValueError("CRIMSON BCARS and Raman shapes differ.")
 
     if crimson_bcars.shape[1] != len(crimson_axis):
-        raise ValueError(
-            "CRIMSON spectral length does not match axis."
-        )
+        raise ValueError("CRIMSON spectral length does not match axis.")
 
-    if not np.all(
-        np.diff(crimson_axis) > 0
-    ):
-        raise ValueError(
-            "CRIMSON axis is not strictly increasing."
-        )
+    if not np.all(np.diff(crimson_axis) > 0):
+        raise ValueError("CRIMSON axis is not strictly increasing.")
 
     # ---------------------------------------------------------
     # Deterministic physical-axis interpolation
@@ -324,26 +283,15 @@ def main() -> None:
     # Validation
     # ---------------------------------------------------------
 
-    if not np.all(
-        np.isfinite(adapted_bcars)
-    ):
-        raise FloatingPointError(
-            "Non-finite adapted BCARS values."
-        )
+    if not np.all(np.isfinite(adapted_bcars)):
+        raise FloatingPointError("Non-finite adapted BCARS values.")
 
-    if not np.all(
-        np.isfinite(adapted_raman)
-    ):
-        raise FloatingPointError(
-            "Non-finite adapted Raman values."
-        )
+    if not np.all(np.isfinite(adapted_raman)):
+        raise FloatingPointError("Non-finite adapted Raman values.")
 
-    if not np.all(
-        observation_mask == 1.0
-    ):
+    if not np.all(observation_mask == 1.0):
         raise RuntimeError(
-            "Cross-simulator fingerprint mask "
-            "must be fully observed."
+            "Cross-simulator fingerprint mask " "must be fully observed."
         )
 
     # ---------------------------------------------------------
@@ -357,9 +305,7 @@ def main() -> None:
 
     np.savez_compressed(
         OUTPUT_PATH,
-        axis=fingerprint_axis.astype(
-            np.float32
-        ),
+        axis=fingerprint_axis.astype(np.float32),
         spectrum=adapted_bcars,
         raman_target=adapted_raman,
         observation_mask=observation_mask,
@@ -372,92 +318,35 @@ def main() -> None:
             "r",
             encoding="utf-8",
         ) as handle:
-            external_metadata = json.load(
-                handle
-            )
+            external_metadata = json.load(handle)
 
     metadata = {
-        "protocol": (
-            "CARSBench_CRIMSON_fingerprint_adapter_v1"
-        ),
-
-        "purpose": (
-            "Deterministic cross-simulator spectral-axis "
-            "alignment only."
-        ),
-
-        "input_file": str(
-            INPUT_PATH
-        ),
-
-        "input_sha256": sha256_file(
-            INPUT_PATH
-        ),
-
-        "carsbench_spec": str(
-            SPEC_PATH
-        ),
-
-        "carsbench_spec_sha256": (
-            sha256_file(SPEC_PATH)
-        ),
-
-        "num_samples": int(
-            adapted_bcars.shape[0]
-        ),
-
-        "source_simulator": (
-            "CRIMSON NRB_removal"
-        ),
-
-        "target_grid": (
-            "CARSBench v1 fingerprint"
-        ),
-
+        "protocol": ("CARSBench_CRIMSON_fingerprint_adapter_v1"),
+        "purpose": ("Deterministic cross-simulator spectral-axis " "alignment only."),
+        "input_file": str(INPUT_PATH),
+        "input_sha256": sha256_file(INPUT_PATH),
+        "carsbench_spec": str(SPEC_PATH),
+        "carsbench_spec_sha256": (sha256_file(SPEC_PATH)),
+        "num_samples": int(adapted_bcars.shape[0]),
+        "source_simulator": ("CRIMSON NRB_removal"),
+        "target_grid": ("CARSBench v1 fingerprint"),
         "interpolation": (
-            "1-D linear interpolation in physical "
-            "Raman-shift coordinates"
+            "1-D linear interpolation in physical " "Raman-shift coordinates"
         ),
-
         "extrapolation": False,
-
-        "fingerprint_min_cm1": float(
-            fingerprint_axis[0]
-        ),
-
-        "fingerprint_max_cm1": float(
-            fingerprint_axis[-1]
-        ),
-
-        "num_fingerprint_points": int(
-            len(fingerprint_axis)
-        ),
-
+        "fingerprint_min_cm1": float(fingerprint_axis[0]),
+        "fingerprint_max_cm1": float(fingerprint_axis[-1]),
+        "num_fingerprint_points": int(len(fingerprint_axis)),
         "observation_mask": (
-            "all ones; complete coverage of matched "
-            "fingerprint region"
+            "all ones; complete coverage of matched " "fingerprint region"
         ),
-
         "crimson_statistics_used_for_normalization": False,
-
         "crimson_targets_used_for_preprocessing": False,
-
         "amplitude_rescaling": False,
-
         "per_spectrum_normalization": False,
-
-        "bcars_summary": summarize(
-            adapted_bcars
-        ),
-
-        "raman_summary": summarize(
-            adapted_raman
-        ),
-
-        "external_generation_metadata": (
-            external_metadata
-        ),
-
+        "bcars_summary": summarize(adapted_bcars),
+        "raman_summary": summarize(adapted_raman),
+        "external_generation_metadata": (external_metadata),
         "notes": [
             (
                 "No target-domain mean, standard deviation, "
@@ -515,17 +404,21 @@ def main() -> None:
 
     print()
     print("BCARS distribution")
-    print(json.dumps(
-        summarize(adapted_bcars),
-        indent=2,
-    ))
+    print(
+        json.dumps(
+            summarize(adapted_bcars),
+            indent=2,
+        )
+    )
 
     print()
     print("Raman distribution")
-    print(json.dumps(
-        summarize(adapted_raman),
-        indent=2,
-    ))
+    print(
+        json.dumps(
+            summarize(adapted_raman),
+            indent=2,
+        )
+    )
 
     print()
     print("Saved:")

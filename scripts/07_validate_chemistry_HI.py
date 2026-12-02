@@ -9,7 +9,6 @@ from typing import Any
 import matplotlib.pyplot as plt
 import numpy as np
 
-
 DEFAULT_SEEDS = [42, 123, 777]
 
 H_DOMAIN = "H_biochemical_source"
@@ -35,10 +34,7 @@ def get_nested(
     cur: Any = d
 
     for key in path.split("."):
-        if (
-            not isinstance(cur, dict)
-            or key not in cur
-        ):
+        if not isinstance(cur, dict) or key not in cur:
             return None
 
         cur = cur[key]
@@ -93,37 +89,29 @@ def load_domain_mean_std(
     domain: str,
     value_key: str = "raman_target",
     max_batches: int | None = None,
-) -> tuple[
-    np.ndarray,
-    np.ndarray,
-    np.ndarray,
-    int,
-] | None:
+) -> (
+    tuple[
+        np.ndarray,
+        np.ndarray,
+        np.ndarray,
+        int,
+    ]
+    | None
+):
     """
     Load spectra from one domain and calculate mean/std
     on the canonical spectral axis.
     """
-    batch_dir = (
-        data_root
-        / f"seed_{seed}"
-        / domain
-        / "batches"
-    )
+    batch_dir = data_root / f"seed_{seed}" / domain / "batches"
 
     if not batch_dir.exists():
-        print(
-            f"Missing: {batch_dir}"
-        )
+        print(f"Missing: {batch_dir}")
         return None
 
-    batch_files = sorted(
-        batch_dir.glob("*.npz")
-    )
+    batch_files = sorted(batch_dir.glob("*.npz"))
 
     if max_batches is not None:
-        batch_files = batch_files[
-            :max_batches
-        ]
+        batch_files = batch_files[:max_batches]
 
     target_axis = canonical_axis()
 
@@ -145,10 +133,7 @@ def load_domain_mean_std(
             allow_pickle=False,
         ) as data:
 
-            if (
-                "axis" not in data
-                or value_key not in data
-            ):
+            if "axis" not in data or value_key not in data:
                 continue
 
             axis_2d = data["axis"]
@@ -178,20 +163,14 @@ def load_domain_mean_std(
     if n_total == 0:
         return None
 
-    mean_y = (
-        sum_y
-        / n_total
-    )
+    mean_y = sum_y / n_total
 
     var_y = np.maximum(
-        sum_y2 / n_total
-        - mean_y**2,
+        sum_y2 / n_total - mean_y**2,
         0.0,
     )
 
-    std_y = np.sqrt(
-        var_y
-    )
+    std_y = np.sqrt(var_y)
 
     return (
         target_axis,
@@ -214,9 +193,7 @@ def load_metadata_jsonl(
             line = line.strip()
 
             if line:
-                rows.append(
-                    json.loads(line)
-                )
+                rows.append(json.loads(line))
 
     return rows
 
@@ -235,10 +212,7 @@ def aggregate_component_counts(
         if components is None:
             components = get_nested(
                 row,
-                (
-                    "parameters.resolved_config."
-                    "resonant.allowed_components"
-                ),
+                ("parameters.resolved_config." "resonant.allowed_components"),
             )
 
         if components is None:
@@ -249,14 +223,10 @@ def aggregate_component_counts(
             list,
         ):
             for component in components:
-                counter[
-                    str(component)
-                ] += 1
+                counter[str(component)] += 1
 
         else:
-            counter[
-                str(components)
-            ] += 1
+            counter[str(components)] += 1
 
     return counter
 
@@ -281,9 +251,7 @@ def aggregate_peak_centers(
         ):
             for value in values:
                 try:
-                    centers.append(
-                        float(value)
-                    )
+                    centers.append(float(value))
                 except (
                     TypeError,
                     ValueError,
@@ -312,9 +280,7 @@ def aggregate_peak_sources(
             list,
         ):
             for value in values:
-                counter[
-                    str(value)
-                ] += 1
+                counter[str(value)] += 1
 
     return counter
 
@@ -342,13 +308,8 @@ def plot_raman_overlay(
         max_batches,
     )
 
-    if (
-        h_result is None
-        or i_result is None
-    ):
-        print(
-            f"Skipping overlay for seed {seed}"
-        )
+    if h_result is None or i_result is None:
+        print(f"Skipping overlay for seed {seed}")
         return
 
     (
@@ -365,18 +326,13 @@ def plot_raman_overlay(
         n_i,
     ) = i_result
 
-    fig, ax = plt.subplots(
-        figsize=(10, 6)
-    )
+    fig, ax = plt.subplots(figsize=(10, 6))
 
     ax.plot(
         axis_h,
         mean_h,
         linewidth=2.0,
-        label=(
-            f"{H_DOMAIN} "
-            f"(N={n_h})"
-        ),
+        label=(f"{H_DOMAIN} " f"(N={n_h})"),
     )
 
     ax.fill_between(
@@ -390,10 +346,7 @@ def plot_raman_overlay(
         axis_i,
         mean_i,
         linewidth=2.0,
-        label=(
-            f"{I_DOMAIN} "
-            f"(N={n_i})"
-        ),
+        label=(f"{I_DOMAIN} " f"(N={n_i})"),
     )
 
     ax.fill_between(
@@ -404,18 +357,12 @@ def plot_raman_overlay(
     )
 
     ax.set_title(
-        f"H vs I | seed {seed} | "
-        f"raman_target mean ± "
-        f"{std_scale:.0f} std"
+        f"H vs I | seed {seed} | " f"raman_target mean ± " f"{std_scale:.0f} std"
     )
 
-    ax.set_xlabel(
-        "Wavenumber (cm$^{-1}$)"
-    )
+    ax.set_xlabel("Wavenumber (cm$^{-1}$)")
 
-    ax.set_ylabel(
-        "Raman target"
-    )
+    ax.set_ylabel("Raman target")
 
     ax.grid(
         True,
@@ -439,9 +386,7 @@ def plot_raman_overlay(
 
     plt.close(fig)
 
-    print(
-        f"Saved: {output_path}"
-    )
+    print(f"Saved: {output_path}")
 
 
 def plot_component_counts(
@@ -449,67 +394,33 @@ def plot_component_counts(
     output_path: Path,
     seed: int,
 ) -> None:
-    h_meta = (
-        data_root
-        / f"seed_{seed}"
-        / H_DOMAIN
-        / "metadata"
-        / "metadata.jsonl"
-    )
+    h_meta = data_root / f"seed_{seed}" / H_DOMAIN / "metadata" / "metadata.jsonl"
 
-    i_meta = (
-        data_root
-        / f"seed_{seed}"
-        / I_DOMAIN
-        / "metadata"
-        / "metadata.jsonl"
-    )
+    i_meta = data_root / f"seed_{seed}" / I_DOMAIN / "metadata" / "metadata.jsonl"
 
-    if (
-        not h_meta.exists()
-        or not i_meta.exists()
-    ):
-        print(
-            f"Missing metadata for seed {seed}"
-        )
+    if not h_meta.exists() or not i_meta.exists():
+        print(f"Missing metadata for seed {seed}")
         return
 
-    h_rows = load_metadata_jsonl(
-        h_meta
-    )
+    h_rows = load_metadata_jsonl(h_meta)
 
-    i_rows = load_metadata_jsonl(
-        i_meta
-    )
+    i_rows = load_metadata_jsonl(i_meta)
 
-    h_counts = aggregate_component_counts(
-        h_rows
-    )
+    h_counts = aggregate_component_counts(h_rows)
 
-    i_counts = aggregate_component_counts(
-        i_rows
-    )
+    i_counts = aggregate_component_counts(i_rows)
 
-    categories = sorted(
-        set(h_counts.keys())
-        | set(i_counts.keys())
-    )
+    categories = sorted(set(h_counts.keys()) | set(i_counts.keys()))
 
     if not categories:
-        print(
-            f"No component counts found for seed {seed}"
-        )
+        print(f"No component counts found for seed {seed}")
         return
 
-    x = np.arange(
-        len(categories)
-    )
+    x = np.arange(len(categories))
 
     width = 0.36
 
-    fig, ax = plt.subplots(
-        figsize=(9, 5)
-    )
+    fig, ax = plt.subplots(figsize=(9, 5))
 
     ax.bar(
         x - width / 2,
@@ -537,10 +448,7 @@ def plot_component_counts(
         label=I_DOMAIN,
     )
 
-    ax.set_title(
-        f"H vs I | seed {seed} | "
-        "selected component counts"
-    )
+    ax.set_title(f"H vs I | seed {seed} | " "selected component counts")
 
     ax.set_xticks(x)
 
@@ -550,9 +458,7 @@ def plot_component_counts(
         ha="right",
     )
 
-    ax.set_ylabel(
-        "Count"
-    )
+    ax.set_ylabel("Count")
 
     ax.grid(
         True,
@@ -577,21 +483,11 @@ def plot_component_counts(
 
     plt.close(fig)
 
-    print(
-        f"Saved: {output_path}"
-    )
+    print(f"Saved: {output_path}")
 
-    print(
-        f"Seed {seed} | "
-        f"H component counts: "
-        f"{dict(h_counts)}"
-    )
+    print(f"Seed {seed} | " f"H component counts: " f"{dict(h_counts)}")
 
-    print(
-        f"Seed {seed} | "
-        f"I component counts: "
-        f"{dict(i_counts)}"
-    )
+    print(f"Seed {seed} | " f"I component counts: " f"{dict(i_counts)}")
 
 
 def plot_peak_center_hist(
@@ -600,59 +496,27 @@ def plot_peak_center_hist(
     seed: int,
     bins: int = 80,
 ) -> None:
-    h_meta = (
-        data_root
-        / f"seed_{seed}"
-        / H_DOMAIN
-        / "metadata"
-        / "metadata.jsonl"
-    )
+    h_meta = data_root / f"seed_{seed}" / H_DOMAIN / "metadata" / "metadata.jsonl"
 
-    i_meta = (
-        data_root
-        / f"seed_{seed}"
-        / I_DOMAIN
-        / "metadata"
-        / "metadata.jsonl"
-    )
+    i_meta = data_root / f"seed_{seed}" / I_DOMAIN / "metadata" / "metadata.jsonl"
 
-    if (
-        not h_meta.exists()
-        or not i_meta.exists()
-    ):
-        print(
-            f"Missing metadata for seed {seed}"
-        )
+    if not h_meta.exists() or not i_meta.exists():
+        print(f"Missing metadata for seed {seed}")
         return
 
-    h_rows = load_metadata_jsonl(
-        h_meta
-    )
+    h_rows = load_metadata_jsonl(h_meta)
 
-    i_rows = load_metadata_jsonl(
-        i_meta
-    )
+    i_rows = load_metadata_jsonl(i_meta)
 
-    h_centers = aggregate_peak_centers(
-        h_rows
-    )
+    h_centers = aggregate_peak_centers(h_rows)
 
-    i_centers = aggregate_peak_centers(
-        i_rows
-    )
+    i_centers = aggregate_peak_centers(i_rows)
 
-    if (
-        len(h_centers) == 0
-        or len(i_centers) == 0
-    ):
-        print(
-            f"No peak centers found for seed {seed}"
-        )
+    if len(h_centers) == 0 or len(i_centers) == 0:
+        print(f"No peak centers found for seed {seed}")
         return
 
-    fig, ax = plt.subplots(
-        figsize=(10, 5)
-    )
+    fig, ax = plt.subplots(figsize=(10, 5))
 
     ax.hist(
         h_centers,
@@ -670,18 +534,11 @@ def plot_peak_center_hist(
         label=I_DOMAIN,
     )
 
-    ax.set_title(
-        f"H vs I | seed {seed} | "
-        "peak center distribution"
-    )
+    ax.set_title(f"H vs I | seed {seed} | " "peak center distribution")
 
-    ax.set_xlabel(
-        "Peak center (cm$^{-1}$)"
-    )
+    ax.set_xlabel("Peak center (cm$^{-1}$)")
 
-    ax.set_ylabel(
-        "Density"
-    )
+    ax.set_ylabel("Density")
 
     ax.grid(
         True,
@@ -705,9 +562,7 @@ def plot_peak_center_hist(
 
     plt.close(fig)
 
-    print(
-        f"Saved: {output_path}"
-    )
+    print(f"Saved: {output_path}")
 
     print(
         f"Seed {seed} | peak centers | "
@@ -723,67 +578,33 @@ def plot_peak_source_counts(
     output_path: Path,
     seed: int,
 ) -> None:
-    h_meta = (
-        data_root
-        / f"seed_{seed}"
-        / H_DOMAIN
-        / "metadata"
-        / "metadata.jsonl"
-    )
+    h_meta = data_root / f"seed_{seed}" / H_DOMAIN / "metadata" / "metadata.jsonl"
 
-    i_meta = (
-        data_root
-        / f"seed_{seed}"
-        / I_DOMAIN
-        / "metadata"
-        / "metadata.jsonl"
-    )
+    i_meta = data_root / f"seed_{seed}" / I_DOMAIN / "metadata" / "metadata.jsonl"
 
-    if (
-        not h_meta.exists()
-        or not i_meta.exists()
-    ):
-        print(
-            f"Missing metadata for seed {seed}"
-        )
+    if not h_meta.exists() or not i_meta.exists():
+        print(f"Missing metadata for seed {seed}")
         return
 
-    h_rows = load_metadata_jsonl(
-        h_meta
-    )
+    h_rows = load_metadata_jsonl(h_meta)
 
-    i_rows = load_metadata_jsonl(
-        i_meta
-    )
+    i_rows = load_metadata_jsonl(i_meta)
 
-    h_counts = aggregate_peak_sources(
-        h_rows
-    )
+    h_counts = aggregate_peak_sources(h_rows)
 
-    i_counts = aggregate_peak_sources(
-        i_rows
-    )
+    i_counts = aggregate_peak_sources(i_rows)
 
-    categories = sorted(
-        set(h_counts.keys())
-        | set(i_counts.keys())
-    )
+    categories = sorted(set(h_counts.keys()) | set(i_counts.keys()))
 
     if not categories:
-        print(
-            f"No peak-source counts found for seed {seed}"
-        )
+        print(f"No peak-source counts found for seed {seed}")
         return
 
-    x = np.arange(
-        len(categories)
-    )
+    x = np.arange(len(categories))
 
     width = 0.36
 
-    fig, ax = plt.subplots(
-        figsize=(9, 5)
-    )
+    fig, ax = plt.subplots(figsize=(9, 5))
 
     ax.bar(
         x - width / 2,
@@ -811,10 +632,7 @@ def plot_peak_source_counts(
         label=I_DOMAIN,
     )
 
-    ax.set_title(
-        f"H vs I | seed {seed} | "
-        "peak source counts"
-    )
+    ax.set_title(f"H vs I | seed {seed} | " "peak source counts")
 
     ax.set_xticks(x)
 
@@ -824,9 +642,7 @@ def plot_peak_source_counts(
         ha="right",
     )
 
-    ax.set_ylabel(
-        "Count"
-    )
+    ax.set_ylabel("Count")
 
     ax.grid(
         True,
@@ -851,9 +667,7 @@ def plot_peak_source_counts(
 
     plt.close(fig)
 
-    print(
-        f"Saved: {output_path}"
-    )
+    print(f"Saved: {output_path}")
 
 
 def parse_args() -> argparse.Namespace:
@@ -902,26 +716,16 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
 
-    data_root = Path(
-        args.data_root
-    )
+    data_root = Path(args.data_root)
 
-    output_dir = Path(
-        args.output_dir
-    )
+    output_dir = Path(args.output_dir)
 
     for seed in args.seeds:
-        seed_dir = (
-            output_dir
-            / f"seed_{seed}"
-        )
+        seed_dir = output_dir / f"seed_{seed}"
 
         plot_raman_overlay(
             data_root=data_root,
-            output_path=(
-                seed_dir
-                / "H_vs_I_raman_target_overlay.png"
-            ),
+            output_path=(seed_dir / "H_vs_I_raman_target_overlay.png"),
             seed=seed,
             max_batches=args.max_batches,
             std_scale=args.std_scale,
@@ -929,29 +733,20 @@ def main() -> None:
 
         plot_component_counts(
             data_root=data_root,
-            output_path=(
-                seed_dir
-                / "H_vs_I_selected_component_counts.png"
-            ),
+            output_path=(seed_dir / "H_vs_I_selected_component_counts.png"),
             seed=seed,
         )
 
         plot_peak_center_hist(
             data_root=data_root,
-            output_path=(
-                seed_dir
-                / "H_vs_I_peak_center_hist.png"
-            ),
+            output_path=(seed_dir / "H_vs_I_peak_center_hist.png"),
             seed=seed,
             bins=args.bins,
         )
 
         plot_peak_source_counts(
             data_root=data_root,
-            output_path=(
-                seed_dir
-                / "H_vs_I_peak_source_counts.png"
-            ),
+            output_path=(seed_dir / "H_vs_I_peak_source_counts.png"),
             seed=seed,
         )
 

@@ -1,6 +1,5 @@
 from CARSBench.api import generate_dataset
 
-
 batch = generate_dataset(
     num_samples=10,
     domain_name="E_calibration_shift",
@@ -8,9 +7,7 @@ batch = generate_dataset(
 )
 
 for sample in batch.samples:
-    info = sample.metadata.parameters[
-        "calibration_info"
-    ]
+    info = sample.metadata.parameters["calibration_info"]
 
     print(
         sample.sample_id,

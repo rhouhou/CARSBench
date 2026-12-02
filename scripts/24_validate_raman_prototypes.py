@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import ast
@@ -16,34 +15,17 @@ from CARSBench.physics.lineshapes import (
     lorentzian_complex,
 )
 
-
 ROOT = Path("/content/CARSBench")
 
-REFERENCE_ROOT = Path(
-    "/content/raman_reference/extracted/ramanbiolib/db"
-)
+REFERENCE_ROOT = Path("/content/raman_reference/extracted/ramanbiolib/db")
 
-METADATA_PATH = (
-    REFERENCE_ROOT
-    / "metadata_db.csv"
-)
+METADATA_PATH = REFERENCE_ROOT / "metadata_db.csv"
 
-SPECTRA_PATH = (
-    REFERENCE_ROOT
-    / "raman_spectra_db.csv"
-)
+SPECTRA_PATH = REFERENCE_ROOT / "raman_spectra_db.csv"
 
-PEAKS_PATH = (
-    REFERENCE_ROOT
-    / "raman_peaks_db.csv"
-)
+PEAKS_PATH = REFERENCE_ROOT / "raman_peaks_db.csv"
 
-OUTPUT_ROOT = (
-    ROOT
-    / "results"
-    / "simulator_validation"
-    / "raman_prototype_validation"
-)
+OUTPUT_ROOT = ROOT / "results" / "simulator_validation" / "raman_prototype_validation"
 
 OUTPUT_ROOT.mkdir(
     parents=True,
@@ -77,15 +59,14 @@ COMMON_AXIS = np.arange(
 # ones give the best match.
 REFERENCE_IDS = {
     "lipid": [
-        46,   # oleic acid, 785 nm
-        47,   # palmitic acid, 785 nm
-        51,   # stearic acid, 785 nm
-        54,   # trilinolein, 785 nm
-        64,   # cholesterol, 532 nm
+        46,  # oleic acid, 785 nm
+        47,  # palmitic acid, 785 nm
+        51,  # stearic acid, 785 nm
+        54,  # trilinolein, 785 nm
+        64,  # cholesterol, 532 nm
     ],
-
     "protein": [
-        99,   # albumin, 488 nm
+        99,  # albumin, 488 nm
         100,  # albumin, 532 nm
         101,  # albumin, 1064 nm
         105,  # collagen, 488 nm
@@ -93,13 +74,11 @@ REFERENCE_IDS = {
         107,  # collagen, 1064 nm
         192,  # keratin, 1064 nm
     ],
-
     "nucleic_acid": [
         168,  # A-DNA
         169,  # B-DNA
         170,  # tRNA
     ],
-
     "glycogen": [
         188,  # glycogen
     ],
@@ -113,6 +92,7 @@ PEAK_MATCH_TOLERANCE_CM1 = 10.0
 # Parsing helpers
 # ============================================================
 
+
 def parse_numeric_array(
     value,
 ) -> np.ndarray:
@@ -124,9 +104,7 @@ def parse_numeric_array(
         value,
         np.ndarray,
     ):
-        return value.astype(
-            np.float64
-        )
+        return value.astype(np.float64)
 
     if isinstance(
         value,
@@ -139,10 +117,7 @@ def parse_numeric_array(
 
     text = str(value).strip()
 
-    if (
-        text == ""
-        or text.lower() == "nan"
-    ):
+    if text == "" or text.lower() == "nan":
         return np.asarray(
             [],
             dtype=np.float64,
@@ -153,9 +128,7 @@ def parse_numeric_array(
     # --------------------------------------------------------
 
     try:
-        parsed = ast.literal_eval(
-            text
-        )
+        parsed = ast.literal_eval(text)
 
         if isinstance(
             parsed,
@@ -170,9 +143,7 @@ def parse_numeric_array(
                 dtype=np.float64,
             )
 
-        if np.isscalar(
-            parsed
-        ):
+        if np.isscalar(parsed):
             return np.asarray(
                 [parsed],
                 dtype=np.float64,
@@ -204,10 +175,7 @@ def parse_numeric_array(
     )
 
     return np.asarray(
-        [
-            float(x)
-            for x in matches
-        ],
+        [float(x) for x in matches],
         dtype=np.float64,
     )
 
@@ -215,6 +183,7 @@ def parse_numeric_array(
 # ============================================================
 # Normalization
 # ============================================================
+
 
 def clean_spectrum(
     axis: np.ndarray,
@@ -231,70 +200,41 @@ def clean_spectrum(
         dtype=np.float64,
     )
 
-    if len(axis) != len(
-        intensity
-    ):
+    if len(axis) != len(intensity):
         raise ValueError(
             "Wavenumber and intensity lengths differ: "
             f"{len(axis)} vs {len(intensity)}"
         )
 
-    valid = (
-        np.isfinite(axis)
-        & np.isfinite(intensity)
+    valid = np.isfinite(axis) & np.isfinite(intensity)
+
+    axis = axis[valid]
+
+    intensity = intensity[valid]
+
+    order = np.argsort(axis)
+
+    axis = axis[order]
+
+    intensity = intensity[order]
+
+    unique_axis, unique_indices = np.unique(
+        axis,
+        return_index=True,
     )
 
-    axis = axis[
-        valid
-    ]
-
-    intensity = intensity[
-        valid
-    ]
-
-    order = np.argsort(
-        axis
-    )
-
-    axis = axis[
-        order
-    ]
-
-    intensity = intensity[
-        order
-    ]
-
-    unique_axis, unique_indices = (
-        np.unique(
-            axis,
-            return_index=True,
-        )
-    )
-
-    intensity = intensity[
-        unique_indices
-    ]
+    intensity = intensity[unique_indices]
 
     axis = unique_axis
 
-    window = (
-        (axis >= VALIDATION_MIN)
-        & (axis <= VALIDATION_MAX)
-    )
+    window = (axis >= VALIDATION_MIN) & (axis <= VALIDATION_MAX)
 
-    axis = axis[
-        window
-    ]
+    axis = axis[window]
 
-    intensity = intensity[
-        window
-    ]
+    intensity = intensity[window]
 
     if len(axis) < 10:
-        raise RuntimeError(
-            "Insufficient spectral coverage "
-            "in validation window."
-        )
+        raise RuntimeError("Insufficient spectral coverage " "in validation window.")
 
     return (
         axis,
@@ -313,28 +253,14 @@ def max_normalize(
 
     # Raman spectra should be nonnegative after the preprocessing
     # used in this reference library, but shift to zero defensively.
-    intensity = (
-        intensity
-        - np.min(
-            intensity
-        )
-    )
+    intensity = intensity - np.min(intensity)
 
-    maximum = float(
-        np.max(
-            intensity
-        )
-    )
+    maximum = float(np.max(intensity))
 
     if maximum <= 0:
-        raise RuntimeError(
-            "Cannot normalize zero spectrum."
-        )
+        raise RuntimeError("Cannot normalize zero spectrum.")
 
-    return (
-        intensity
-        / maximum
-    )
+    return intensity / maximum
 
 
 def l2_normalize(
@@ -346,26 +272,18 @@ def l2_normalize(
         dtype=np.float64,
     )
 
-    norm = float(
-        np.linalg.norm(
-            intensity
-        )
-    )
+    norm = float(np.linalg.norm(intensity))
 
     if norm <= 0:
-        raise RuntimeError(
-            "Cannot L2-normalize zero spectrum."
-        )
+        raise RuntimeError("Cannot L2-normalize zero spectrum.")
 
-    return (
-        intensity
-        / norm
-    )
+    return intensity / norm
 
 
 # ============================================================
 # Metrics
 # ============================================================
+
 
 def pearson(
     a: np.ndarray,
@@ -382,10 +300,7 @@ def pearson(
         dtype=np.float64,
     )
 
-    if (
-        np.std(a) <= 1e-15
-        or np.std(b) <= 1e-15
-    ):
+    if np.std(a) <= 1e-15 or np.std(b) <= 1e-15:
         return np.nan
 
     return float(
@@ -401,13 +316,9 @@ def cosine_similarity(
     b: np.ndarray,
 ) -> float:
 
-    a = l2_normalize(
-        a
-    )
+    a = l2_normalize(a)
 
-    b = l2_normalize(
-        b
-    )
+    b = l2_normalize(b)
 
     return float(
         np.clip(
@@ -447,41 +358,25 @@ def normalized_rmse(
     b: np.ndarray,
 ) -> float:
 
-    a = max_normalize(
-        a
-    )
+    a = max_normalize(a)
 
-    b = max_normalize(
-        b
-    )
+    b = max_normalize(b)
 
-    return float(
-        np.sqrt(
-            np.mean(
-                (
-                    a
-                    - b
-                ) ** 2
-            )
-        )
-    )
+    return float(np.sqrt(np.mean((a - b) ** 2)))
 
 
 # ============================================================
 # Build deterministic current CARSBench prototype
 # ============================================================
 
+
 def build_base_prototype(
     class_name: str,
 ):
 
-    library = (
-        build_default_prototype_library()
-    )
+    library = build_default_prototype_library()
 
-    prototype = library.get(
-        class_name
-    )
+    prototype = library.get(class_name)
 
     chi = np.zeros_like(
         COMMON_AXIS,
@@ -492,22 +387,13 @@ def build_base_prototype(
 
     for peak in prototype.peaks:
 
-        center = float(
-            peak.center
-        )
+        center = float(peak.center)
 
-        width = float(
-            peak.width
-        )
+        width = float(peak.width)
 
-        peak_height = float(
-            peak.amplitude
-        )
+        peak_height = float(peak.amplitude)
 
-        numerator = (
-            peak_height
-            * width
-        )
+        numerator = peak_height * width
 
         chi += lorentzian_complex(
             axis=COMMON_AXIS,
@@ -516,18 +402,10 @@ def build_base_prototype(
             amplitude=numerator,
         )
 
-        if (
-            VALIDATION_MIN
-            <= center
-            <= VALIDATION_MAX
-        ):
-            base_peaks.append(
-                center
-            )
+        if VALIDATION_MIN <= center <= VALIDATION_MAX:
+            base_peaks.append(center)
 
-    spectrum = np.imag(
-        chi
-    )
+    spectrum = np.imag(chi)
 
     return (
         spectrum,
@@ -541,6 +419,7 @@ def build_base_prototype(
 # ============================================================
 # Peak comparison
 # ============================================================
+
 
 def match_reference_peaks(
     reference_peaks: np.ndarray,
@@ -559,25 +438,11 @@ def match_reference_peaks(
     )
 
     reference_peaks = reference_peaks[
-        (
-            reference_peaks
-            >= VALIDATION_MIN
-        )
-        & (
-            reference_peaks
-            <= VALIDATION_MAX
-        )
+        (reference_peaks >= VALIDATION_MIN) & (reference_peaks <= VALIDATION_MAX)
     ]
 
     carsbench_peaks = carsbench_peaks[
-        (
-            carsbench_peaks
-            >= VALIDATION_MIN
-        )
-        & (
-            carsbench_peaks
-            <= VALIDATION_MAX
-        )
+        (carsbench_peaks >= VALIDATION_MIN) & (carsbench_peaks <= VALIDATION_MAX)
     ]
 
     matched_reference = []
@@ -586,45 +451,23 @@ def match_reference_peaks(
 
     for ref_peak in reference_peaks:
 
-        if len(
-            carsbench_peaks
-        ) == 0:
-            matched_reference.append(
-                False
-            )
+        if len(carsbench_peaks) == 0:
+            matched_reference.append(False)
             continue
 
-        delta = np.abs(
-            carsbench_peaks
-            - ref_peak
-        )
+        delta = np.abs(carsbench_peaks - ref_peak)
 
-        index = int(
-            np.argmin(
-                delta
-            )
-        )
+        index = int(np.argmin(delta))
 
-        minimum_error = float(
-            delta[index]
-        )
+        minimum_error = float(delta[index])
 
-        if (
-            minimum_error
-            <= tolerance
-        ):
-            matched_reference.append(
-                True
-            )
+        if minimum_error <= tolerance:
+            matched_reference.append(True)
 
-            errors.append(
-                minimum_error
-            )
+            errors.append(minimum_error)
 
         else:
-            matched_reference.append(
-                False
-            )
+            matched_reference.append(False)
 
     matched_reference = np.asarray(
         matched_reference,
@@ -639,115 +482,39 @@ def match_reference_peaks(
 
     for prototype_peak in carsbench_peaks:
 
-        if len(
-            reference_peaks
-        ) == 0:
-            prototype_supported.append(
-                False
-            )
+        if len(reference_peaks) == 0:
+            prototype_supported.append(False)
             continue
 
-        delta = np.abs(
-            reference_peaks
-            - prototype_peak
-        )
+        delta = np.abs(reference_peaks - prototype_peak)
 
-        prototype_supported.append(
-            bool(
-                np.min(delta)
-                <= tolerance
-            )
-        )
+        prototype_supported.append(bool(np.min(delta) <= tolerance))
 
     prototype_supported = np.asarray(
         prototype_supported,
         dtype=bool,
     )
 
-    recall = (
-        float(
-            np.mean(
-                matched_reference
-            )
-        )
-        if len(
-            reference_peaks
-        ) > 0
-        else np.nan
-    )
+    recall = float(np.mean(matched_reference)) if len(reference_peaks) > 0 else np.nan
 
     precision = (
-        float(
-            np.mean(
-                prototype_supported
-            )
-        )
-        if len(
-            carsbench_peaks
-        ) > 0
-        else np.nan
+        float(np.mean(prototype_supported)) if len(carsbench_peaks) > 0 else np.nan
     )
 
-    median_position_error = (
-        float(
-            np.median(
-                errors
-            )
-        )
-        if len(
-            errors
-        ) > 0
-        else np.nan
-    )
+    median_position_error = float(np.median(errors)) if len(errors) > 0 else np.nan
 
-    missing_reference = (
-        reference_peaks[
-            ~matched_reference
-        ]
-    )
+    missing_reference = reference_peaks[~matched_reference]
 
-    unsupported_prototype = (
-        carsbench_peaks[
-            ~prototype_supported
-        ]
-    )
+    unsupported_prototype = carsbench_peaks[~prototype_supported]
 
     return {
-        "reference_peak_count": int(
-            len(
-                reference_peaks
-            )
-        ),
-
-        "carsbench_peak_count": int(
-            len(
-                carsbench_peaks
-            )
-        ),
-
-        "reference_peak_recall": (
-            recall
-        ),
-
-        "carsbench_peak_precision": (
-            precision
-        ),
-
-        "median_position_error_cm1": (
-            median_position_error
-        ),
-
-        "missing_reference_peaks": [
-            float(x)
-            for x
-            in missing_reference
-        ],
-
-        "unsupported_carsbench_peaks": [
-            float(x)
-            for x
-            in unsupported_prototype
-        ],
+        "reference_peak_count": int(len(reference_peaks)),
+        "carsbench_peak_count": int(len(carsbench_peaks)),
+        "reference_peak_recall": (recall),
+        "carsbench_peak_precision": (precision),
+        "median_position_error_cm1": (median_position_error),
+        "missing_reference_peaks": [float(x) for x in missing_reference],
+        "unsupported_carsbench_peaks": [float(x) for x in unsupported_prototype],
     }
 
 
@@ -755,17 +522,11 @@ def match_reference_peaks(
 # Reference lookup
 # ============================================================
 
-metadata = pd.read_csv(
-    METADATA_PATH
-)
+metadata = pd.read_csv(METADATA_PATH)
 
-spectra = pd.read_csv(
-    SPECTRA_PATH
-)
+spectra = pd.read_csv(SPECTRA_PATH)
 
-peaks = pd.read_csv(
-    PEAKS_PATH
-)
+peaks = pd.read_csv(PEAKS_PATH)
 
 
 def reference_row(
@@ -773,27 +534,16 @@ def reference_row(
     spectrum_id: int,
 ):
 
-    subset = dataframe[
-        dataframe[
-            "id"
-        ].astype(int)
-        == int(
-            spectrum_id
-        )
-    ]
+    subset = dataframe[dataframe["id"].astype(int) == int(spectrum_id)]
 
-    if len(
-        subset
-    ) != 1:
+    if len(subset) != 1:
         raise RuntimeError(
             f"Expected exactly one row "
             f"for ID {spectrum_id}, "
             f"found {len(subset)}."
         )
 
-    return subset.iloc[
-        0
-    ]
+    return subset.iloc[0]
 
 
 # ============================================================
@@ -802,11 +552,7 @@ def reference_row(
 
 rows = []
 
-saved_arrays = {
-    "axis": COMMON_AXIS.astype(
-        np.float32
-    )
-}
+saved_arrays = {"axis": COMMON_AXIS.astype(np.float32)}
 
 class_results = {}
 
@@ -815,38 +561,20 @@ for class_name, ids in REFERENCE_IDS.items():
 
     print()
     print("=" * 80)
-    print(
-        class_name.upper()
-    )
+    print(class_name.upper())
     print("=" * 80)
 
     (
         carsbench_spectrum,
         carsbench_peaks,
-    ) = build_base_prototype(
-        class_name
-    )
+    ) = build_base_prototype(class_name)
 
-    carsbench_spectrum = (
-        max_normalize(
-            carsbench_spectrum
-        )
-    )
+    carsbench_spectrum = max_normalize(carsbench_spectrum)
 
-    saved_arrays[
-        f"{class_name}_carsbench"
-    ] = carsbench_spectrum.astype(
-        np.float32
-    )
+    saved_arrays[f"{class_name}_carsbench"] = carsbench_spectrum.astype(np.float32)
 
-    class_results[
-        class_name
-    ] = {
-        "carsbench_base_peaks": [
-            float(x)
-            for x
-            in carsbench_peaks
-        ],
+    class_results[class_name] = {
+        "carsbench_base_peaks": [float(x) for x in carsbench_peaks],
         "references": [],
     }
 
@@ -867,17 +595,9 @@ for class_name, ids in REFERENCE_IDS.items():
             spectrum_id,
         )
 
-        reference_axis = parse_numeric_array(
-            spectrum_row[
-                "wavenumbers"
-            ]
-        )
+        reference_axis = parse_numeric_array(spectrum_row["wavenumbers"])
 
-        reference_intensity = parse_numeric_array(
-            spectrum_row[
-                "intensity"
-            ]
-        )
+        reference_intensity = parse_numeric_array(spectrum_row["intensity"])
 
         (
             reference_axis,
@@ -893,135 +613,63 @@ for class_name, ids in REFERENCE_IDS.items():
             reference_intensity,
         )
 
-        reference_interp = (
-            max_normalize(
-                reference_interp
-            )
-        )
+        reference_interp = max_normalize(reference_interp)
 
-        reference_peaks = (
-            parse_numeric_array(
-                peak_row[
-                    "peaks"
-                ]
-            )
-        )
+        reference_peaks = parse_numeric_array(peak_row["peaks"])
 
-        peak_comparison = (
-            match_reference_peaks(
-                reference_peaks=(
-                    reference_peaks
-                ),
-                carsbench_peaks=(
-                    carsbench_peaks
-                ),
-                tolerance=(
-                    PEAK_MATCH_TOLERANCE_CM1
-                ),
-            )
+        peak_comparison = match_reference_peaks(
+            reference_peaks=(reference_peaks),
+            carsbench_peaks=(carsbench_peaks),
+            tolerance=(PEAK_MATCH_TOLERANCE_CM1),
         )
 
         result = {
             "class": class_name,
-            "reference_id": int(
-                spectrum_id
-            ),
-
-            "component": str(
-                meta_row[
-                    "component"
-                ]
-            ),
-
-            "type": str(
-                meta_row[
-                    "type"
-                ]
-            ),
-
-            "source": str(
-                meta_row[
-                    "source"
-                ]
-            ),
-
+            "reference_id": int(spectrum_id),
+            "component": str(meta_row["component"]),
+            "type": str(meta_row["type"]),
+            "source": str(meta_row["source"]),
             "laser_wavelength": (
                 None
-                if pd.isna(
-                    meta_row[
-                        "laser_wavelength"
-                    ]
-                )
-                else float(
-                    meta_row[
-                        "laser_wavelength"
-                    ]
-                )
+                if pd.isna(meta_row["laser_wavelength"])
+                else float(meta_row["laser_wavelength"])
             ),
-
-            "orig_spectral_resolution": (
-                str(
-                    meta_row[
-                        "orig_spectral_resolution"
-                    ]
-                )
-            ),
-
+            "orig_spectral_resolution": (str(meta_row["orig_spectral_resolution"])),
             "pearson": pearson(
                 carsbench_spectrum,
                 reference_interp,
             ),
-
             "cosine_similarity": (
                 cosine_similarity(
                     carsbench_spectrum,
                     reference_interp,
                 )
             ),
-
             "spectral_angle_rad": (
                 spectral_angle(
                     carsbench_spectrum,
                     reference_interp,
                 )
             ),
-
             "normalized_rmse": (
                 normalized_rmse(
                     carsbench_spectrum,
                     reference_interp,
                 )
             ),
-
             **peak_comparison,
         }
 
-        rows.append(
-            result
-        )
+        rows.append(result)
 
-        class_results[
-            class_name
-        ][
-            "references"
-        ].append(
-            result
-        )
+        class_results[class_name]["references"].append(result)
 
-        saved_arrays[
-            (
-                f"{class_name}_"
-                f"reference_{spectrum_id}"
-            )
-        ] = reference_interp.astype(
-            np.float32
+        saved_arrays[(f"{class_name}_" f"reference_{spectrum_id}")] = (
+            reference_interp.astype(np.float32)
         )
 
         print()
-        print(
-            f"Reference {spectrum_id}: "
-            f"{result['component']}"
-        )
+        print(f"Reference {spectrum_id}: " f"{result['component']}")
 
         print(
             "  Pearson:",
@@ -1056,16 +704,12 @@ for class_name, ids in REFERENCE_IDS.items():
 
         print(
             "  Missing reference peaks:",
-            result[
-                "missing_reference_peaks"
-            ],
+            result["missing_reference_peaks"],
         )
 
         print(
             "  Unsupported CARSBench peaks:",
-            result[
-                "unsupported_carsbench_peaks"
-            ],
+            result["unsupported_carsbench_peaks"],
         )
 
 
@@ -1073,28 +717,17 @@ for class_name, ids in REFERENCE_IDS.items():
 # Aggregate results
 # ============================================================
 
-df = pd.DataFrame(
-    rows
-)
+df = pd.DataFrame(rows)
 
 aggregate_rows = []
 
 for class_name in REFERENCE_IDS:
 
-    subset = df[
-        df[
-            "class"
-        ]
-        == class_name
-    ]
+    subset = df[df["class"] == class_name]
 
     aggregate = {
         "class": class_name,
-        "n_references": int(
-            len(
-                subset
-            )
-        ),
+        "n_references": int(len(subset)),
     }
 
     for metric in [
@@ -1108,81 +741,35 @@ for class_name in REFERENCE_IDS:
     ]:
 
         values = pd.to_numeric(
-            subset[
-                metric
-            ],
+            subset[metric],
             errors="coerce",
-        ).to_numpy(
-            dtype=np.float64
+        ).to_numpy(dtype=np.float64)
+
+        finite = values[np.isfinite(values)]
+
+        aggregate[f"{metric}_mean"] = (
+            float(np.mean(finite)) if len(finite) > 0 else None
         )
 
-        finite = values[
-            np.isfinite(
-                values
-            )
-        ]
+        aggregate[f"{metric}_std"] = float(np.std(finite)) if len(finite) > 0 else None
 
-        aggregate[
-            f"{metric}_mean"
-        ] = (
-            float(
-                np.mean(
-                    finite
-                )
-            )
-            if len(
-                finite
-            ) > 0
-            else None
-        )
-
-        aggregate[
-            f"{metric}_std"
-        ] = (
-            float(
-                np.std(
-                    finite
-                )
-            )
-            if len(
-                finite
-            ) > 0
-            else None
-        )
-
-    aggregate_rows.append(
-        aggregate
-    )
+    aggregate_rows.append(aggregate)
 
 
-aggregate_df = pd.DataFrame(
-    aggregate_rows
-)
+aggregate_df = pd.DataFrame(aggregate_rows)
 
 
 # ============================================================
 # Save
 # ============================================================
 
-DETAIL_CSV = (
-    OUTPUT_ROOT
-    / "raman_reference_comparison.csv"
-)
+DETAIL_CSV = OUTPUT_ROOT / "raman_reference_comparison.csv"
 
-AGGREGATE_CSV = (
-    OUTPUT_ROOT
-    / "raman_reference_class_summary.csv"
-)
+AGGREGATE_CSV = OUTPUT_ROOT / "raman_reference_class_summary.csv"
 
-JSON_PATH = (
-    OUTPUT_ROOT
-    / "raman_reference_validation.json"
-)
+JSON_PATH = OUTPUT_ROOT / "raman_reference_validation.json"
 
-NPZ_PATH = (
-    OUTPUT_ROOT
-    / "raman_reference_spectra.npz"
-)
+NPZ_PATH = OUTPUT_ROOT / "raman_reference_spectra.npz"
 
 
 df.to_csv(
@@ -1205,24 +792,11 @@ with JSON_PATH.open(
                 VALIDATION_MIN,
                 VALIDATION_MAX,
             ],
-
-            "common_grid_step_cm1": (
-                GRID_STEP
-            ),
-
-            "peak_match_tolerance_cm1": (
-                PEAK_MATCH_TOLERANCE_CM1
-            ),
-
-            "reference_ids": (
-                REFERENCE_IDS
-            ),
-
+            "common_grid_step_cm1": (GRID_STEP),
+            "peak_match_tolerance_cm1": (PEAK_MATCH_TOLERANCE_CM1),
+            "reference_ids": (REFERENCE_IDS),
             "important_limitations": [
-                (
-                    "RamanBiolib spectra used here "
-                    "are digitized literature spectra."
-                ),
+                ("RamanBiolib spectra used here " "are digitized literature spectra."),
                 (
                     "This validation addresses "
                     "fingerprint-region spectral "
@@ -1235,10 +809,7 @@ with JSON_PATH.open(
                     "spectral realism."
                 ),
             ],
-
-            "classes": (
-                class_results
-            ),
+            "classes": (class_results),
         },
         handle,
         indent=2,
@@ -1252,16 +823,10 @@ np.savez_compressed(
 
 print()
 print("=" * 80)
-print(
-    "CLASS-LEVEL SUMMARY"
-)
+print("CLASS-LEVEL SUMMARY")
 print("=" * 80)
 
-print(
-    aggregate_df.to_string(
-        index=False
-    )
-)
+print(aggregate_df.to_string(index=False))
 
 print()
 print("Saved:")

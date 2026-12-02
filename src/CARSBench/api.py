@@ -43,33 +43,24 @@ def generate_dataset(
 
     if domain_name not in registry.names():
         raise ValueError(
-            f"Unknown domain '{domain_name}'. "
-            f"Available: {registry.names()}"
+            f"Unknown domain '{domain_name}'. " f"Available: {registry.names()}"
         )
 
-    domain_cfg = registry.get(
-        domain_name
-    )
+    domain_cfg = registry.get(domain_name)
 
     domain_sampler = DomainSampler(
         base_defaults=get_base_defaults(),
         seed=seed,
     )
 
-    simulator = SampleSimulator(
-        seed=seed
-    )
+    simulator = SampleSimulator(seed=seed)
 
-    batch_sim = BatchSimulator(
-        simulator
-    )
+    batch_sim = BatchSimulator(simulator)
 
-    batch = (
-        batch_sim.simulate_from_domain_resolved_per_sample(
-            domain_cfg=domain_cfg,
-            domain_sampler=domain_sampler,
-            num_samples=num_samples,
-        )
+    batch = batch_sim.simulate_from_domain_resolved_per_sample(
+        domain_cfg=domain_cfg,
+        domain_sampler=domain_sampler,
+        num_samples=num_samples,
     )
 
     return batch
@@ -92,8 +83,7 @@ def generate_multi_domain_dataset(
     for name in domain_names:
         if name not in registry.names():
             raise ValueError(
-                f"Unknown domain '{name}'. "
-                f"Available: {registry.names()}"
+                f"Unknown domain '{name}'. " f"Available: {registry.names()}"
             )
 
     domain_sampler = DomainSampler(
@@ -101,37 +91,25 @@ def generate_multi_domain_dataset(
         seed=seed,
     )
 
-    simulator = SampleSimulator(
-        seed=seed
-    )
+    simulator = SampleSimulator(seed=seed)
 
-    batch_sim = BatchSimulator(
-        simulator
-    )
+    batch_sim = BatchSimulator(simulator)
 
     all_samples = []
 
     for domain_name in domain_names:
-        domain_cfg = registry.get(
-            domain_name
+        domain_cfg = registry.get(domain_name)
+
+        batch = batch_sim.simulate_from_domain_resolved_per_sample(
+            domain_cfg=domain_cfg,
+            domain_sampler=domain_sampler,
+            num_samples=samples_per_domain,
+            id_prefix=domain_name,
         )
 
-        batch = (
-            batch_sim.simulate_from_domain_resolved_per_sample(
-                domain_cfg=domain_cfg,
-                domain_sampler=domain_sampler,
-                num_samples=samples_per_domain,
-                id_prefix=domain_name,
-            )
-        )
+        all_samples.extend(batch.samples)
 
-        all_samples.extend(
-            batch.samples
-        )
-
-    return SampleBatch(
-        all_samples
-    )
+    return SampleBatch(all_samples)
 
 
 def list_domains() -> list[str]:

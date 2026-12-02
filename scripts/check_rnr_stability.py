@@ -4,7 +4,6 @@ import numpy as np
 
 from CARSBench.api import generate_dataset
 
-
 DOMAIN = "A_typical"
 
 SEEDS = [
@@ -22,9 +21,7 @@ def summarize(
     values: np.ndarray,
 ) -> dict[str, float]:
     return {
-        "min": float(
-            np.min(values)
-        ),
+        "min": float(np.min(values)),
         "p01": float(
             np.percentile(
                 values,
@@ -43,12 +40,8 @@ def summarize(
                 25.0,
             )
         ),
-        "median": float(
-            np.median(values)
-        ),
-        "mean": float(
-            np.mean(values)
-        ),
+        "median": float(np.median(values)),
+        "mean": float(np.mean(values)),
         "p75": float(
             np.percentile(
                 values,
@@ -67,9 +60,7 @@ def summarize(
                 99.0,
             )
         ),
-        "max": float(
-            np.max(values)
-        ),
+        "max": float(np.max(values)),
     }
 
 
@@ -83,13 +74,7 @@ def collect_ratios(
     )
 
     values = [
-        float(
-            sample.metadata.parameters[
-                "resonant_info"
-            ][
-                "realized_rnr_ratio"
-            ]
-        )
+        float(sample.metadata.parameters["resonant_info"]["realized_rnr_ratio"])
         for sample in batch.samples
     ]
 
@@ -102,13 +87,9 @@ def collect_ratios(
 def log_distribution_summary(
     values: np.ndarray,
 ) -> dict[str, float]:
-    log_values = np.log(
-        values
-    )
+    log_values = np.log(values)
 
-    mu = float(
-        np.mean(log_values)
-    )
+    mu = float(np.mean(log_values))
 
     sigma = float(
         np.std(
@@ -120,102 +101,61 @@ def log_distribution_summary(
     return {
         "log_mean_mu": mu,
         "log_std_sigma": sigma,
-        "implied_median": float(
-            np.exp(mu)
-        ),
-        "implied_mean_if_lognormal": float(
-            np.exp(
-                mu
-                + 0.5 * sigma**2
-            )
-        ),
+        "implied_median": float(np.exp(mu)),
+        "implied_mean_if_lognormal": float(np.exp(mu + 0.5 * sigma**2)),
     }
 
 
 def main() -> None:
     all_values = []
 
-    print(
-        f"Domain: {DOMAIN}"
-    )
+    print(f"Domain: {DOMAIN}")
 
-    print(
-        f"Samples per seed: {NUM_SAMPLES}"
-    )
+    print(f"Samples per seed: {NUM_SAMPLES}")
 
-    print(
-        f"Seeds: {SEEDS}"
-    )
+    print(f"Seeds: {SEEDS}")
 
     for seed in SEEDS:
-        ratios = collect_ratios(
-            seed
-        )
+        ratios = collect_ratios(seed)
 
-        all_values.append(
-            ratios
-        )
+        all_values.append(ratios)
 
         print()
-        print(
-            "=" * 72
-        )
+        print("=" * 72)
 
-        print(
-            f"seed = {seed}"
-        )
+        print(f"seed = {seed}")
 
-        print(
-            "=" * 72
-        )
+        print("=" * 72)
 
         print(
             "R/NRB:",
-            summarize(
-                ratios
-            ),
+            summarize(ratios),
         )
 
         print(
             "log-space:",
-            log_distribution_summary(
-                ratios
-            ),
+            log_distribution_summary(ratios),
         )
 
-    pooled = np.concatenate(
-        all_values
-    )
+    pooled = np.concatenate(all_values)
 
     print()
-    print(
-        "=" * 72
-    )
+    print("=" * 72)
 
-    print(
-        "POOLED"
-    )
+    print("POOLED")
 
-    print(
-        "=" * 72
-    )
+    print("=" * 72)
 
-    print(
-        f"Total samples: {len(pooled)}"
-    )
+    print(f"Total samples: {len(pooled)}")
 
     print(
         "R/NRB:",
-        summarize(
-            pooled
-        ),
+        summarize(pooled),
     )
 
     print(
         "log-space:",
-        log_distribution_summary(
-            pooled
-        ),
+        log_distribution_summary(pooled),
     )
 
 

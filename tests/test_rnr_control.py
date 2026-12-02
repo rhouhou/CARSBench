@@ -22,16 +22,9 @@ from CARSBench.domains.samplers import (
 def test_reference_rnr_distribution_is_configured():
     defaults = get_base_defaults()
 
-    target = defaults[
-        "resonant"
-    ][
-        "target_rnr_ratio"
-    ]
+    target = defaults["resonant"]["target_rnr_ratio"]
 
-    assert (
-        target["dist"]
-        == "truncated_lognormal"
-    )
+    assert target["dist"] == "truncated_lognormal"
 
     assert np.isclose(
         target["mean"],
@@ -64,21 +57,14 @@ def test_chemistry_domains_do_not_override_rnr_strength():
         "H_biochemical_source",
         "I_biochemical_target",
     ]:
-        domain = registry.get(
-            domain_name
+        domain = registry.get(domain_name)
+
+        resonant_overrides = domain.overrides.get(
+            "resonant",
+            {},
         )
 
-        resonant_overrides = (
-            domain.overrides.get(
-                "resonant",
-                {},
-            )
-        )
-
-        assert (
-            "target_rnr_ratio"
-            not in resonant_overrides
-        )
+        assert "target_rnr_ratio" not in resonant_overrides
 
 
 def test_realized_rnr_matches_target_ratio():
@@ -98,21 +84,11 @@ def test_realized_rnr_matches_target_ratio():
         )
 
         for sample in batch.samples:
-            info = sample.metadata.parameters[
-                "resonant_info"
-            ]
+            info = sample.metadata.parameters["resonant_info"]
 
-            target = float(
-                info[
-                    "target_rnr_ratio"
-                ]
-            )
+            target = float(info["target_rnr_ratio"])
 
-            realized = float(
-                info[
-                    "realized_rnr_ratio"
-                ]
-            )
+            realized = float(info["realized_rnr_ratio"])
 
             assert np.isclose(
                 realized,
@@ -147,25 +123,15 @@ def test_generated_rnr_values_respect_guardrails():
 
         targets = np.asarray(
             [
-                sample.metadata.parameters[
-                    "resonant_info"
-                ][
-                    "target_rnr_ratio"
-                ]
+                sample.metadata.parameters["resonant_info"]["target_rnr_ratio"]
                 for sample in batch.samples
             ],
             dtype=np.float64,
         )
 
-        assert np.all(
-            targets
-            >= REFERENCE_RNR_MIN
-        )
+        assert np.all(targets >= REFERENCE_RNR_MIN)
 
-        assert np.all(
-            targets
-            <= REFERENCE_RNR_MAX
-        )
+        assert np.all(targets <= REFERENCE_RNR_MAX)
 
 
 def test_truncated_lognormal_sampler_is_reproducible():
@@ -177,13 +143,9 @@ def test_truncated_lognormal_sampler_is_reproducible():
         "high": REFERENCE_RNR_MAX,
     }
 
-    rng_a = np.random.default_rng(
-        42
-    )
+    rng_a = np.random.default_rng(42)
 
-    rng_b = np.random.default_rng(
-        42
-    )
+    rng_b = np.random.default_rng(42)
 
     values_a = np.asarray(
         [
@@ -220,9 +182,7 @@ def test_truncated_lognormal_sampler_respects_bounds():
         "high": REFERENCE_RNR_MAX,
     }
 
-    rng = np.random.default_rng(
-        123
-    )
+    rng = np.random.default_rng(123)
 
     values = np.asarray(
         [
@@ -235,25 +195,15 @@ def test_truncated_lognormal_sampler_respects_bounds():
         dtype=np.float64,
     )
 
-    assert np.all(
-        values
-        >= REFERENCE_RNR_MIN
-    )
+    assert np.all(values >= REFERENCE_RNR_MIN)
 
-    assert np.all(
-        values
-        <= REFERENCE_RNR_MAX
-    )
+    assert np.all(values <= REFERENCE_RNR_MAX)
 
 
 def test_truncated_lognormal_rejects_invalid_bounds():
-    rng = np.random.default_rng(
-        42
-    )
+    rng = np.random.default_rng(42)
 
-    with pytest.raises(
-        ValueError
-    ):
+    with pytest.raises(ValueError):
         _sample_value(
             {
                 "dist": "truncated_lognormal",
@@ -265,9 +215,7 @@ def test_truncated_lognormal_rejects_invalid_bounds():
             rng,
         )
 
-    with pytest.raises(
-        ValueError
-    ):
+    with pytest.raises(ValueError):
         _sample_value(
             {
                 "dist": "truncated_lognormal",
@@ -279,9 +227,7 @@ def test_truncated_lognormal_rejects_invalid_bounds():
             rng,
         )
 
-    with pytest.raises(
-        ValueError
-    ):
+    with pytest.raises(ValueError):
         _sample_value(
             {
                 "dist": "truncated_lognormal",

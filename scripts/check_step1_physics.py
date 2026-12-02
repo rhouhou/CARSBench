@@ -7,7 +7,6 @@ import numpy as np
 
 from CARSBench.api import generate_dataset, list_domains
 
-
 OUTPUT_DIR = Path("qc/step1_validation")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -22,19 +21,13 @@ def summarize_domain(domain_name: str):
         seed=SEED,
     )
 
-    spectra = np.stack(
-        [sample.spectrum for sample in batch.samples]
-    )
+    spectra = np.stack([sample.spectrum for sample in batch.samples])
 
-    targets = np.stack(
-        [sample.raman_target for sample in batch.samples]
-    )
+    targets = np.stack([sample.raman_target for sample in batch.samples])
 
     ratios = np.array(
         [
-            sample.metadata.parameters[
-                "resonant_info"
-            ]["realized_rnr_ratio"]
+            sample.metadata.parameters["resonant_info"]["realized_rnr_ratio"]
             for sample in batch.samples
         ],
         dtype=float,
@@ -42,9 +35,7 @@ def summarize_domain(domain_name: str):
 
     peak_counts = np.array(
         [
-            sample.metadata.parameters[
-                "resonant_info"
-            ].get("num_peaks", np.nan)
+            sample.metadata.parameters["resonant_info"].get("num_peaks", np.nan)
             for sample in batch.samples
         ],
         dtype=float,

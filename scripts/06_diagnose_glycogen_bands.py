@@ -13,27 +13,13 @@ from CARSBench.ml import (
     select_device,
 )
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
-MODEL_ROOT = (
-    ROOT
-    / "results"
-    / "chemistry_smoke"
-    / "H_train256_seed101"
-)
+MODEL_ROOT = ROOT / "results" / "chemistry_smoke" / "H_train256_seed101"
 
-DATA_ROOT = (
-    ROOT
-    / "data"
-    / "carsbench_chemistry_diagnostic"
-)
+DATA_ROOT = ROOT / "data" / "carsbench_chemistry_diagnostic"
 
-OUTPUT_ROOT = (
-    ROOT
-    / "results"
-    / "chemistry_diagnostic"
-)
+OUTPUT_ROOT = ROOT / "results" / "chemistry_diagnostic"
 
 DOMAINS = [
     "H_biochemical_source",
@@ -88,10 +74,7 @@ def spectral_angle_rows(
         axis=1,
     )
 
-    denominator = (
-        prediction_norm
-        * target_norm
-    )
+    denominator = prediction_norm * target_norm
 
     cosine = np.divide(
         numerator,
@@ -109,9 +92,7 @@ def spectral_angle_rows(
         1.0,
     )
 
-    return np.arccos(
-        cosine
-    )
+    return np.arccos(cosine)
 
 
 def calculate_region_metrics(
@@ -129,10 +110,7 @@ def calculate_region_metrics(
         region_mask,
     ]
 
-    error = (
-        prediction_region
-        - target_region
-    )
+    error = prediction_region - target_region
 
     rmse = np.sqrt(
         np.mean(
@@ -159,9 +137,7 @@ def calculate_region_metrics(
     )
 
     target_mean_abs = np.mean(
-        np.abs(
-            target_region
-        ),
+        np.abs(target_region),
         axis=1,
     )
 
@@ -188,47 +164,14 @@ def calculate_region_metrics(
     )
 
     return {
-        "num_coordinates": int(
-            np.sum(
-                region_mask
-            )
-        ),
-
-        "rmse": summarize(
-            rmse
-        ),
-
-        "mae": summarize(
-            mae
-        ),
-
-        "spectral_angle": summarize(
-            angle
-        ),
-
-        "target_rms": summarize(
-            target_rms
-        ),
-
-        "target_mean_abs": summarize(
-            target_mean_abs
-        ),
-
-        "relative_rmse": summarize(
-            relative_rmse[
-                np.isfinite(
-                    relative_rmse
-                )
-            ]
-        ),
-
-        "relative_mae": summarize(
-            relative_mae[
-                np.isfinite(
-                    relative_mae
-                )
-            ]
-        ),
+        "num_coordinates": int(np.sum(region_mask)),
+        "rmse": summarize(rmse),
+        "mae": summarize(mae),
+        "spectral_angle": summarize(angle),
+        "target_rms": summarize(target_rms),
+        "target_mean_abs": summarize(target_mean_abs),
+        "relative_rmse": summarize(relative_rmse[np.isfinite(relative_rmse)]),
+        "relative_mae": summarize(relative_mae[np.isfinite(relative_mae)]),
     }
 
 
@@ -249,9 +192,7 @@ def predict_dataset(
     first_item = dataset[0]
 
     axis = np.asarray(
-        first_item[
-            "axis"
-        ],
+        first_item["axis"],
         dtype=np.float64,
     )
 
@@ -280,13 +221,10 @@ def predict_dataset(
             input_array = np.stack(
                 [
                     np.asarray(
-                        item[
-                            "input"
-                        ],
+                        item["input"],
                         dtype=np.float32,
                     )
-                    for item
-                    in batch_items
+                    for item in batch_items
                 ],
                 axis=0,
             )
@@ -294,15 +232,10 @@ def predict_dataset(
             target_array = np.stack(
                 [
                     np.asarray(
-                        item[
-                            "target"
-                        ],
+                        item["target"],
                         dtype=np.float32,
-                    ).reshape(
-                        -1
-                    )
-                    for item
-                    in batch_items
+                    ).reshape(-1)
+                    for item in batch_items
                 ],
                 axis=0,
             )
@@ -320,13 +253,10 @@ def predict_dataset(
             ]
 
             spectrum = (
-                spectrum
-                - normalization.spectrum_mean
+                spectrum - normalization.spectrum_mean
             ) / normalization.spectrum_std
 
-            spectrum[
-                mask < 0.5
-            ] = 0.0
+            spectrum[mask < 0.5] = 0.0
 
             normalized_input = np.stack(
                 [
@@ -336,44 +266,30 @@ def predict_dataset(
                 axis=1,
             )
 
-            tensor_input = torch.from_numpy(
-                normalized_input.astype(
-                    np.float32
-                )
-            ).to(
+            tensor_input = torch.from_numpy(normalized_input.astype(np.float32)).to(
                 device
             )
 
-            prediction_normalized = model(
-                tensor_input
-            )
+            prediction_normalized = model(tensor_input)
 
             prediction_normalized = (
-                prediction_normalized
-                .detach()
+                prediction_normalized.detach()
                 .cpu()
                 .numpy()
                 .reshape(
-                    len(
-                        batch_items
-                    ),
+                    len(batch_items),
                     -1,
                 )
             )
 
             prediction = (
-                prediction_normalized
-                * normalization.target_std
+                prediction_normalized * normalization.target_std
                 + normalization.target_mean
             )
 
-            predictions.append(
-                prediction
-            )
+            predictions.append(prediction)
 
-            targets.append(
-                target_array
-            )
+            targets.append(target_array)
 
     return (
         axis,
@@ -403,25 +319,11 @@ def build_region_masks(
     )
 
     for center in GLYCOGEN_PEAKS_CM1:
-        glycogen_all |= (
-            np.abs(
-                axis
-                - center
-            )
-            <= WINDOW_HALF_WIDTH_CM1
-        )
+        glycogen_all |= np.abs(axis - center) <= WINDOW_HALF_WIDTH_CM1
 
-    glycogen_484 = (
-        np.abs(
-            axis
-            - 484.0
-        )
-        <= WINDOW_HALF_WIDTH_CM1
-    )
+    glycogen_484 = np.abs(axis - 484.0) <= WINDOW_HALF_WIDTH_CM1
 
-    non_glycogen = (
-        ~glycogen_all
-    )
+    non_glycogen = ~glycogen_all
 
     return {
         "full_spectrum": full,
@@ -437,17 +339,11 @@ def print_domain(
 ) -> None:
 
     print()
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
-    print(
-        domain
-    )
+    print(domain)
 
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
     for (
         region_name,
@@ -455,73 +351,37 @@ def print_domain(
     ) in results.items():
 
         print()
-        print(
-            region_name
-        )
+        print(region_name)
 
-        print(
-            f"  coordinates     "
-            f"{metrics['num_coordinates']}"
-        )
+        print(f"  coordinates     " f"{metrics['num_coordinates']}")
 
-        print(
-            f"  RMSE            "
-            f"{metrics['rmse']['mean']:.6f}"
-        )
+        print(f"  RMSE            " f"{metrics['rmse']['mean']:.6f}")
 
-        print(
-            f"  relative RMSE   "
-            f"{metrics['relative_rmse']['mean']:.6f}"
-        )
+        print(f"  relative RMSE   " f"{metrics['relative_rmse']['mean']:.6f}")
 
-        print(
-            f"  MAE             "
-            f"{metrics['mae']['mean']:.6f}"
-        )
+        print(f"  MAE             " f"{metrics['mae']['mean']:.6f}")
 
-        print(
-            f"  relative MAE    "
-            f"{metrics['relative_mae']['mean']:.6f}"
-        )
+        print(f"  relative MAE    " f"{metrics['relative_mae']['mean']:.6f}")
 
-        print(
-            f"  spectral angle  "
-            f"{metrics['spectral_angle']['mean']:.6f}"
-        )
+        print(f"  spectral angle  " f"{metrics['spectral_angle']['mean']:.6f}")
 
 
 def main() -> None:
 
-    normalization_path = (
-        MODEL_ROOT
-        / "normalization.json"
-    )
+    normalization_path = MODEL_ROOT / "normalization.json"
 
-    model_path = (
-        MODEL_ROOT
-        / "model.pt"
-    )
+    model_path = MODEL_ROOT / "model.pt"
 
     with normalization_path.open(
         "r",
         encoding="utf-8",
     ) as handle:
 
-        normalization = (
-            NormalizationStats.from_dict(
-                json.load(
-                    handle
-                )
-            )
-        )
+        normalization = NormalizationStats.from_dict(json.load(handle))
 
-    device = select_device(
-        "auto"
-    )
+    device = select_device("auto")
 
-    print(
-        f"Device: {device}"
-    )
+    print(f"Device: {device}")
 
     model = CARSBaselineCNN(
         in_channels=2,
@@ -536,13 +396,9 @@ def main() -> None:
         weights_only=True,
     )
 
-    model.load_state_dict(
-        state_dict
-    )
+    model.load_state_dict(state_dict)
 
-    model.to(
-        device
-    )
+    model.to(device)
 
     model.eval()
 
@@ -552,10 +408,7 @@ def main() -> None:
 
     for domain in DOMAINS:
 
-        dataset = ChunkedNPZDataset(
-            DATA_ROOT
-            / domain
-        )
+        dataset = ChunkedNPZDataset(DATA_ROOT / domain)
 
         (
             axis,
@@ -576,13 +429,9 @@ def main() -> None:
                 axis,
                 axis_reference,
             ):
-                raise RuntimeError(
-                    "Domain axes are not identical."
-                )
+                raise RuntimeError("Domain axes are not identical.")
 
-        region_masks = build_region_masks(
-            axis
-        )
+        region_masks = build_region_masks(axis)
 
         domain_results = {}
 
@@ -591,17 +440,13 @@ def main() -> None:
             region_mask,
         ) in region_masks.items():
 
-            domain_results[
-                region_name
-            ] = calculate_region_metrics(
+            domain_results[region_name] = calculate_region_metrics(
                 prediction,
                 target,
                 region_mask,
             )
 
-        all_results[
-            domain
-        ] = domain_results
+        all_results[domain] = domain_results
 
         print_domain(
             domain,
@@ -612,75 +457,34 @@ def main() -> None:
     # H versus I ratios
     # =========================================================
 
-    h = all_results[
-        "H_biochemical_source"
-    ]
+    h = all_results["H_biochemical_source"]
 
-    i = all_results[
-        "I_biochemical_target"
-    ]
+    i = all_results["I_biochemical_target"]
 
     comparison = {}
 
     print()
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
-    print(
-        "I / H ERROR RATIOS"
-    )
+    print("I / H ERROR RATIOS")
 
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
     for region_name in h:
 
-        comparison[
-            region_name
-        ] = {
+        comparison[region_name] = {
             "relative_rmse_ratio": (
-                i[
-                    region_name
-                ][
-                    "relative_rmse"
-                ][
-                    "mean"
-                ]
-                /
-                h[
-                    region_name
-                ][
-                    "relative_rmse"
-                ][
-                    "mean"
-                ]
+                i[region_name]["relative_rmse"]["mean"]
+                / h[region_name]["relative_rmse"]["mean"]
             ),
-
             "spectral_angle_ratio": (
-                i[
-                    region_name
-                ][
-                    "spectral_angle"
-                ][
-                    "mean"
-                ]
-                /
-                h[
-                    region_name
-                ][
-                    "spectral_angle"
-                ][
-                    "mean"
-                ]
+                i[region_name]["spectral_angle"]["mean"]
+                / h[region_name]["spectral_angle"]["mean"]
             ),
         }
 
         print()
-        print(
-            region_name
-        )
+        print(region_name)
 
         print(
             "  relative RMSE ratio: "
@@ -692,19 +496,14 @@ def main() -> None:
             f"{comparison[region_name]['spectral_angle_ratio']:.4f}"
         )
 
-    all_results[
-        "I_over_H_comparison"
-    ] = comparison
+    all_results["I_over_H_comparison"] = comparison
 
     OUTPUT_ROOT.mkdir(
         parents=True,
         exist_ok=True,
     )
 
-    output_path = (
-        OUTPUT_ROOT
-        / "glycogen_band_diagnostic.json"
-    )
+    output_path = OUTPUT_ROOT / "glycogen_band_diagnostic.json"
 
     with output_path.open(
         "w",
@@ -718,14 +517,10 @@ def main() -> None:
             sort_keys=True,
         )
 
-        handle.write(
-            "\n"
-        )
+        handle.write("\n")
 
     print()
-    print(
-        f"Saved: {output_path}"
-    )
+    print(f"Saved: {output_path}")
 
 
 if __name__ == "__main__":

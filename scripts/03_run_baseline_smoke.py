@@ -20,14 +20,9 @@ from CARSBench.ml import (
     train_with_early_stopping,
 )
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
-GENERATOR = (
-    ROOT
-    / "scripts"
-    / "01_generate_full_dataset.py"
-)
+GENERATOR = ROOT / "scripts" / "01_generate_full_dataset.py"
 
 OOD_DOMAINS = [
     "B_high_res",
@@ -42,9 +37,7 @@ OOD_DOMAINS = [
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description=(
-            "Run a small end-to-end CARSBench baseline smoke experiment."
-        )
+        description=("Run a small end-to-end CARSBench baseline smoke experiment.")
     )
 
     parser.add_argument(
@@ -109,9 +102,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--skip-generation",
         action="store_true",
-        help=(
-            "Reuse an already generated smoke dataset."
-        ),
+        help=("Reuse an already generated smoke dataset."),
     )
 
     return parser.parse_args()
@@ -145,14 +136,8 @@ def run_generator(
     ]
 
     print()
-    print(
-        "Running:"
-    )
-    print(
-        " ".join(
-            command
-        )
-    )
+    print("Running:")
+    print(" ".join(command))
 
     subprocess.run(
         command,
@@ -164,23 +149,15 @@ def run_generator(
 def generate_smoke_dataset(
     args: argparse.Namespace,
 ) -> None:
-    acquisition_root = (
-        args.data_root
-        / "acquisition"
-    )
+    acquisition_root = args.data_root / "acquisition"
 
     # ---------------------------------------------------------
     # A source train
     # indices [0, train_samples)
     # ---------------------------------------------------------
     run_generator(
-        output_root=(
-            acquisition_root
-            / "train"
-        ),
-        domains=[
-            "A_typical"
-        ],
+        output_root=(acquisition_root / "train"),
+        domains=["A_typical"],
         samples=args.train_samples,
         start_index=0,
         chunk_size=args.chunk_size,
@@ -192,13 +169,8 @@ def generate_smoke_dataset(
     # kept far outside the training prefix
     # ---------------------------------------------------------
     run_generator(
-        output_root=(
-            acquisition_root
-            / "validation"
-        ),
-        domains=[
-            "A_typical"
-        ],
+        output_root=(acquisition_root / "validation"),
+        domains=["A_typical"],
         samples=args.validation_samples,
         start_index=100000,
         chunk_size=args.chunk_size,
@@ -209,13 +181,8 @@ def generate_smoke_dataset(
     # A ID test
     # ---------------------------------------------------------
     run_generator(
-        output_root=(
-            acquisition_root
-            / "id_test"
-        ),
-        domains=[
-            "A_typical"
-        ],
+        output_root=(acquisition_root / "id_test"),
+        domains=["A_typical"],
         samples=args.test_samples,
         start_index=110000,
         chunk_size=args.chunk_size,
@@ -226,10 +193,7 @@ def generate_smoke_dataset(
     # Acquisition OOD tests
     # ---------------------------------------------------------
     run_generator(
-        output_root=(
-            acquisition_root
-            / "ood"
-        ),
+        output_root=(acquisition_root / "ood"),
         domains=OOD_DOMAINS,
         samples=args.test_samples,
         start_index=0,
@@ -242,15 +206,7 @@ def metric_mean(
     evaluation: dict,
     metric: str,
 ) -> float:
-    return float(
-        evaluation[
-            "metrics"
-        ][
-            metric
-        ][
-            "mean"
-        ]
-    )
+    return float(evaluation["metrics"][metric]["mean"])
 
 
 def print_evaluation(
@@ -272,28 +228,14 @@ def print_evaluation(
         "spectral_angle",
     )
 
-    print(
-        f"{name:28s} "
-        f"RMSE={rmse:.6f}  "
-        f"MAE={mae:.6f}  "
-        f"angle={angle:.6f}"
-    )
+    print(f"{name:28s} " f"RMSE={rmse:.6f}  " f"MAE={mae:.6f}  " f"angle={angle:.6f}")
 
-    if (
-        "spectral_regions"
-        in evaluation
-    ):
-        regions = evaluation[
-            "spectral_regions"
-        ]
+    if "spectral_regions" in evaluation:
+        regions = evaluation["spectral_regions"]
 
-        observed = regions[
-            "observed"
-        ]
+        observed = regions["observed"]
 
-        unobserved = regions[
-            "unobserved"
-        ]
+        unobserved = regions["unobserved"]
 
         print(
             " " * 4
@@ -316,63 +258,38 @@ def main() -> None:
     args = parse_args()
 
     if args.train_samples <= 0:
-        raise ValueError(
-            "--train-samples must be positive."
-        )
+        raise ValueError("--train-samples must be positive.")
 
     if args.validation_samples <= 0:
-        raise ValueError(
-            "--validation-samples must be positive."
-        )
+        raise ValueError("--validation-samples must be positive.")
 
     if args.test_samples <= 0:
-        raise ValueError(
-            "--test-samples must be positive."
-        )
+        raise ValueError("--test-samples must be positive.")
 
     if args.chunk_size <= 0:
-        raise ValueError(
-            "--chunk-size must be positive."
-        )
+        raise ValueError("--chunk-size must be positive.")
 
     if not args.skip_generation:
-        generate_smoke_dataset(
-            args
-        )
+        generate_smoke_dataset(args)
 
-    acquisition_root = (
-        args.data_root
-        / "acquisition"
-    )
+    acquisition_root = args.data_root / "acquisition"
 
     # =========================================================
     # Load source datasets
     # =========================================================
-    train_dataset = ChunkedNPZDataset(
-        acquisition_root
-        / "train"
-        / "A_typical"
-    )
+    train_dataset = ChunkedNPZDataset(acquisition_root / "train" / "A_typical")
 
     validation_dataset = ChunkedNPZDataset(
-        acquisition_root
-        / "validation"
-        / "A_typical"
+        acquisition_root / "validation" / "A_typical"
     )
 
-    id_test_dataset = ChunkedNPZDataset(
-        acquisition_root
-        / "id_test"
-        / "A_typical"
-    )
+    id_test_dataset = ChunkedNPZDataset(acquisition_root / "id_test" / "A_typical")
 
     # =========================================================
     # Fit normalization ONLY on source training data
     # =========================================================
     print()
-    print(
-        "Fitting source-training normalization..."
-    )
+    print("Fitting source-training normalization...")
 
     normalization = fit_normalization(
         train_dataset,
@@ -389,18 +306,12 @@ def main() -> None:
     # =========================================================
     # Device + model
     # =========================================================
-    device = select_device(
-        args.device
-    )
+    device = select_device(args.device)
 
     print()
-    print(
-        f"Device: {device}"
-    )
+    print(f"Device: {device}")
 
-    seed_everything(
-        args.model_seed
-    )
+    seed_everything(args.model_seed)
 
     model = CARSBaselineCNN(
         in_channels=2,
@@ -426,12 +337,8 @@ def main() -> None:
         early_stopping_min_delta=1.0e-5,
     )
 
-    run_root = (
-        args.output_root
-        / (
-            f"A_train{args.train_samples}"
-            f"_seed{args.model_seed}"
-        )
+    run_root = args.output_root / (
+        f"A_train{args.train_samples}" f"_seed{args.model_seed}"
     )
 
     run_root.mkdir(
@@ -443,9 +350,7 @@ def main() -> None:
     # Train using A train and A validation only
     # =========================================================
     print()
-    print(
-        "Training baseline..."
-    )
+    print("Training baseline...")
 
     training_result = train_with_early_stopping(
         model,
@@ -456,16 +361,11 @@ def main() -> None:
         num_train_samples=args.train_samples,
         config=training_config,
         device=device,
-        checkpoint_path=(
-            run_root
-            / "best_checkpoint.pt"
-        ),
+        checkpoint_path=(run_root / "best_checkpoint.pt"),
     )
 
     print()
-    print(
-        "Training result:"
-    )
+    print("Training result:")
 
     print(
         json.dumps(
@@ -474,20 +374,11 @@ def main() -> None:
         )
     )
 
-    if (
-        training_result.best_epoch
-        < 0
-    ):
-        raise RuntimeError(
-            "No valid best epoch was recorded."
-        )
+    if training_result.best_epoch < 0:
+        raise RuntimeError("No valid best epoch was recorded.")
 
-    if not np.isfinite(
-        training_result.best_validation_mse
-    ):
-        raise RuntimeError(
-            "Best validation MSE is non-finite."
-        )
+    if not np.isfinite(training_result.best_validation_mse):
+        raise RuntimeError("Best validation MSE is non-finite.")
 
     # =========================================================
     # Save trained model + normalization + training metadata
@@ -506,9 +397,7 @@ def main() -> None:
     # =========================================================
     evaluations: dict[str, dict] = {}
 
-    evaluations[
-        "A_typical_id_test"
-    ] = evaluate_model(
+    evaluations["A_typical_id_test"] = evaluate_model(
         model,
         id_test_dataset,
         normalization,
@@ -524,15 +413,9 @@ def main() -> None:
     # No OOD statistics are fitted.
     # =========================================================
     for domain_name in OOD_DOMAINS:
-        dataset = ChunkedNPZDataset(
-            acquisition_root
-            / "ood"
-            / domain_name
-        )
+        dataset = ChunkedNPZDataset(acquisition_root / "ood" / domain_name)
 
-        evaluations[
-            domain_name
-        ] = evaluate_model(
+        evaluations[domain_name] = evaluate_model(
             model,
             dataset,
             normalization,
@@ -543,10 +426,7 @@ def main() -> None:
     # =========================================================
     # Save evaluation results
     # =========================================================
-    evaluation_path = (
-        run_root
-        / "evaluation.json"
-    )
+    evaluation_path = run_root / "evaluation.json"
 
     with evaluation_path.open(
         "w",
@@ -559,49 +439,33 @@ def main() -> None:
             sort_keys=True,
         )
 
-        handle.write(
-            "\n"
-        )
+        handle.write("\n")
 
     # =========================================================
     # Human-readable summary
     # =========================================================
     print()
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
-    print(
-        "SMOKE EVALUATION"
-    )
+    print("SMOKE EVALUATION")
 
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
     print_evaluation(
         "A_typical ID",
-        evaluations[
-            "A_typical_id_test"
-        ],
+        evaluations["A_typical_id_test"],
     )
 
     for domain_name in OOD_DOMAINS:
         print_evaluation(
             domain_name,
-            evaluations[
-                domain_name
-            ],
+            evaluations[domain_name],
         )
 
     print()
-    print(
-        f"Artifacts written to: {run_root}"
-    )
+    print(f"Artifacts written to: {run_root}")
 
-    print(
-        f"Evaluation written to: {evaluation_path}"
-    )
+    print(f"Evaluation written to: {evaluation_path}")
 
 
 if __name__ == "__main__":

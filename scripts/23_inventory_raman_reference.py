@@ -1,15 +1,10 @@
-
 from pathlib import Path
+
 import pandas as pd
 
+REFERENCE_ROOT = Path("/content/raman_reference/extracted")
 
-REFERENCE_ROOT = Path(
-    "/content/raman_reference/extracted"
-)
-
-csv_files = list(
-    REFERENCE_ROOT.rglob("*.csv")
-)
+csv_files = list(REFERENCE_ROOT.rglob("*.csv"))
 
 print("=" * 80)
 print("RAMAN REFERENCE INVENTORY")
@@ -20,10 +15,7 @@ for path in csv_files:
 
 
 def locate(name):
-    matches = [
-        p for p in csv_files
-        if p.name == name
-    ]
+    matches = [p for p in csv_files if p.name == name]
 
     if not matches:
         raise FileNotFoundError(name)
@@ -31,29 +23,17 @@ def locate(name):
     return matches[0]
 
 
-metadata_path = locate(
-    "metadata_db.csv"
-)
+metadata_path = locate("metadata_db.csv")
 
-spectra_path = locate(
-    "raman_spectra_db.csv"
-)
+spectra_path = locate("raman_spectra_db.csv")
 
-peaks_path = locate(
-    "raman_peaks_db.csv"
-)
+peaks_path = locate("raman_peaks_db.csv")
 
-metadata = pd.read_csv(
-    metadata_path
-)
+metadata = pd.read_csv(metadata_path)
 
-spectra = pd.read_csv(
-    spectra_path
-)
+spectra = pd.read_csv(spectra_path)
 
-peaks = pd.read_csv(
-    peaks_path
-)
+peaks = pd.read_csv(peaks_path)
 
 print()
 print("Metadata rows:", len(metadata))
@@ -91,7 +71,6 @@ keywords = {
         "stear",
         "linole",
     ],
-
     "protein": [
         "protein",
         "albumin",
@@ -100,7 +79,6 @@ keywords = {
         "hemoglobin",
         "myoglobin",
     ],
-
     "nucleic_acid": [
         "dna",
         "rna",
@@ -112,7 +90,6 @@ keywords = {
         "uracil",
         "nucleotide",
     ],
-
     "glycogen": [
         "glycogen",
         "glucose",
@@ -134,14 +111,10 @@ for candidate in [
         break
 
 if component_col is None:
-    raise RuntimeError(
-        "Could not locate component-name column."
-    )
+    raise RuntimeError("Could not locate component-name column.")
 
 
-text = metadata[
-    component_col
-].astype(str).str.lower()
+text = metadata[component_col].astype(str).str.lower()
 
 
 for class_name, words in keywords.items():
@@ -149,18 +122,13 @@ for class_name, words in keywords.items():
     mask = False
 
     for word in words:
-        mask = (
-            mask
-            | text.str.contains(
-                word,
-                regex=False,
-                na=False,
-            )
+        mask = mask | text.str.contains(
+            word,
+            regex=False,
+            na=False,
         )
 
-    subset = metadata[
-        mask
-    ].copy()
+    subset = metadata[mask].copy()
 
     print()
     print("=" * 80)
@@ -172,7 +140,8 @@ for class_name, words in keywords.items():
         continue
 
     columns_to_show = [
-        c for c in [
+        c
+        for c in [
             "id",
             component_col,
             "type",
@@ -185,13 +154,7 @@ for class_name, words in keywords.items():
         if c in subset.columns
     ]
 
-    print(
-        subset[
-            columns_to_show
-        ].to_string(
-            index=False
-        )
-    )
+    print(subset[columns_to_show].to_string(index=False))
 
 
 print()
@@ -200,10 +163,4 @@ print("SOURCE TYPES")
 print("=" * 80)
 
 if "source" in metadata.columns:
-    print(
-        metadata[
-            "source"
-        ].value_counts(
-            dropna=False
-        )
-    )
+    print(metadata["source"].value_counts(dropna=False))

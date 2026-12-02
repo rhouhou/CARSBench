@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-
 # ============================================================
 # Reference resonant-to-NRB strength distribution
 # ============================================================
@@ -52,7 +51,6 @@ BASE_DEFAULTS = {
         "nu_max": 3200.0,
         "num_points": 1024,
     },
-
     # ========================================================
     # Observation window
     # ========================================================
@@ -64,7 +62,6 @@ BASE_DEFAULTS = {
     "observation": {
         "window_mode": "full",
     },
-
     # ========================================================
     # Resonant susceptibility
     # ========================================================
@@ -72,7 +69,6 @@ BASE_DEFAULTS = {
         "mode": "component",
         "max_components": 3,
         "allowed_components": None,
-
         # Global resonant-to-NRB strength is sampled independently
         # from spectral chemistry.
         #
@@ -86,7 +82,6 @@ BASE_DEFAULTS = {
             "high": REFERENCE_RNR_MAX,
         },
     },
-
     # ========================================================
     # Intrinsic non-resonant susceptibility
     # ========================================================
@@ -97,7 +92,6 @@ BASE_DEFAULTS = {
         # explicitly through target_rnr_ratio.
         "amplitude": 1.0,
     },
-
     # ========================================================
     # Instrument / effective spectral response
     # ========================================================
@@ -107,14 +101,11 @@ BASE_DEFAULTS = {
             "low": 10.0,
             "high": 13.0,
         },
-
         "envelope_family": "hybrid",
-
         # Disabled in the reference configuration until an
         # experimentally justified ripple distribution is available.
         "ripple_amplitude": 0.0,
     },
-
     # ========================================================
     # Optical background
     # ========================================================
@@ -122,25 +113,21 @@ BASE_DEFAULTS = {
         "family": "none",
         "fraction": 0.0,
     },
-
     # ========================================================
     # Electronic baseline / detector drift
     # ========================================================
     "baseline": {
         "family": "poly",
-
         "poly_std": {
             "dist": "uniform",
             "low": 0.008,
             "high": 0.015,
         },
-
         "correlated_std": {
             "dist": "uniform",
             "low": 0.002,
             "high": 0.005,
         },
-
         "correlated_knots": {
             "dist": "choice",
             "values": [
@@ -150,7 +137,6 @@ BASE_DEFAULTS = {
             ],
         },
     },
-
     # ========================================================
     # Photon / read noise
     # ========================================================
@@ -160,10 +146,8 @@ BASE_DEFAULTS = {
             "low": 700.0,
             "high": 3000.0,
         },
-
         "read_noise_electrons": 0.7,
     },
-
     # ========================================================
     # Detector
     # ========================================================
@@ -173,7 +157,6 @@ BASE_DEFAULTS = {
         "bit_depth": None,
         "full_scale": None,
     },
-
     # ========================================================
     # Calibration
     # ========================================================
@@ -188,6 +171,4 @@ def get_base_defaults() -> dict:
     """
     Return a deep copy of the reference CARSBench configuration.
     """
-    return deepcopy(
-        BASE_DEFAULTS
-    )
+    return deepcopy(BASE_DEFAULTS)

@@ -31,9 +31,7 @@ def test_zero_calibration_preserves_spectrum():
 
     axis = np.linspace(400.0, 3200.0, 5000)
 
-    spectrum = np.exp(
-        -0.5 * ((axis - 1000.0) / 5.0) ** 2
-    )
+    spectrum = np.exp(-0.5 * ((axis - 1000.0) / 5.0) ** 2)
 
     reported_axis = apply_calibration_distortion(
         axis,
@@ -63,10 +61,7 @@ def test_positive_shift_moves_peak_to_higher_wavenumber():
 
     true_peak_position = 1000.0
 
-    spectrum = np.exp(
-        -0.5
-        * ((axis - true_peak_position) / 5.0) ** 2
-    )
+    spectrum = np.exp(-0.5 * ((axis - true_peak_position) / 5.0) ** 2)
 
     reported_axis = apply_calibration_distortion(
         axis,
@@ -100,9 +95,7 @@ def test_negative_shift_moves_peak_to_lower_wavenumber():
 
     axis = np.linspace(400.0, 3200.0, 5000)
 
-    spectrum = np.exp(
-        -0.5 * ((axis - 1000.0) / 5.0) ** 2
-    )
+    spectrum = np.exp(-0.5 * ((axis - 1000.0) / 5.0) ** 2)
 
     reported_axis = apply_calibration_distortion(
         axis,
@@ -149,9 +142,7 @@ def test_warp_changes_axis_but_preserves_shape():
         axis,
     )
 
-    assert np.all(
-        np.diff(reported_axis) > 0
-    )
+    assert np.all(np.diff(reported_axis) > 0)
 
 
 def test_resampling_preserves_array_shape_and_finite_values():
@@ -159,9 +150,7 @@ def test_resampling_preserves_array_shape_and_finite_values():
 
     axis = np.linspace(400.0, 3200.0, 1024)
 
-    spectrum = np.exp(
-        -0.5 * ((axis - 1500.0) / 20.0) ** 2
-    )
+    spectrum = np.exp(-0.5 * ((axis - 1500.0) / 20.0) ** 2)
 
     reported_axis = apply_calibration_distortion(
         axis,

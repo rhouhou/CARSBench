@@ -1,11 +1,9 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
-
 
 # ============================================================
 # Experimentally anchored peak
@@ -123,17 +121,11 @@ class MolecularSubtypeV2:
 
     peaks: tuple[PeakAnchorV2, ...]
 
-    correlated_groups: tuple[
-        CorrelatedPeakGroupV2,
-        ...
-    ] = ()
+    correlated_groups: tuple[CorrelatedPeakGroupV2, ...] = ()
 
     reference_ids: tuple[int, ...] = ()
 
-    reference_wavelengths_nm: tuple[
-        float,
-        ...
-    ] = ()
+    reference_wavelengths_nm: tuple[float, ...] = ()
 
     notes: str = ""
 
@@ -166,107 +158,59 @@ def validate_subtype_spec(
 ) -> None:
 
     if not spec.name:
-        raise ValueError(
-            "Subtype name must not be empty."
-        )
+        raise ValueError("Subtype name must not be empty.")
 
     if not spec.biochemical_class:
-        raise ValueError(
-            "biochemical_class must not be empty."
-        )
+        raise ValueError("biochemical_class must not be empty.")
 
-    group_names = [
-        group.name
-        for group in spec.correlated_groups
-    ]
+    group_names = [group.name for group in spec.correlated_groups]
 
-    if len(group_names) != len(
-        set(group_names)
-    ):
-        raise ValueError(
-            "Correlated group names must be unique."
-        )
+    if len(group_names) != len(set(group_names)):
+        raise ValueError("Correlated group names must be unique.")
 
-    valid_groups = set(
-        group_names
-    )
+    valid_groups = set(group_names)
 
-    peak_labels = [
-        peak.label
-        for peak in spec.peaks
-    ]
+    peak_labels = [peak.label for peak in spec.peaks]
 
-    if len(peak_labels) != len(
-        set(peak_labels)
-    ):
-        raise ValueError(
-            "Peak labels must be unique."
-        )
+    if len(peak_labels) != len(set(peak_labels)):
+        raise ValueError("Peak labels must be unique.")
 
     for peak in spec.peaks:
 
         if peak.center_cm1 <= 0:
-            raise ValueError(
-                f"{peak.label}: center must be positive."
-            )
+            raise ValueError(f"{peak.label}: center must be positive.")
 
         if peak.relative_intensity < 0:
-            raise ValueError(
-                f"{peak.label}: intensity must be nonnegative."
-            )
+            raise ValueError(f"{peak.label}: intensity must be nonnegative.")
 
-        if not (
-            0.0
-            <= peak.presence_prob
-            <= 1.0
-        ):
-            raise ValueError(
-                f"{peak.label}: presence_prob must lie in [0, 1]."
-            )
+        if not (0.0 <= peak.presence_prob <= 1.0):
+            raise ValueError(f"{peak.label}: presence_prob must lie in [0, 1].")
 
-        if (
-            peak.hwhm_cm1 is not None
-            and peak.hwhm_cm1 <= 0
-        ):
-            raise ValueError(
-                f"{peak.label}: HWHM must be positive."
-            )
+        if peak.hwhm_cm1 is not None and peak.hwhm_cm1 <= 0:
+            raise ValueError(f"{peak.label}: HWHM must be positive.")
 
-        unknown_groups = (
-            set(
-                peak.group_names
-            )
-            - valid_groups
-        )
+        unknown_groups = set(peak.group_names) - valid_groups
 
         if unknown_groups:
             raise ValueError(
-                f"{peak.label}: unknown groups "
-                f"{sorted(unknown_groups)}"
+                f"{peak.label}: unknown groups " f"{sorted(unknown_groups)}"
             )
 
     for group in spec.correlated_groups:
 
         if group.amplitude_log_sigma < 0:
             raise ValueError(
-                f"{group.name}: amplitude_log_sigma "
-                "must be nonnegative."
+                f"{group.name}: amplitude_log_sigma " "must be nonnegative."
             )
 
         if group.center_shift_sigma_cm1 < 0:
             raise ValueError(
-                f"{group.name}: center shift sigma "
-                "must be nonnegative."
+                f"{group.name}: center shift sigma " "must be nonnegative."
             )
 
-        if not (
-            0.0
-            <= group.joint_presence_prob
-            <= 1.0
-        ):
+        if not (0.0 <= group.joint_presence_prob <= 1.0):
             raise ValueError(
-                f"{group.name}: joint_presence_prob "
-                "must lie in [0, 1]."
+                f"{group.name}: joint_presence_prob " "must lie in [0, 1]."
             )
 
 
@@ -313,27 +257,15 @@ def sample_subtype_peak_state(
     Independent residual perturbations remain deliberately small.
     """
 
-    validate_subtype_spec(
-        spec
-    )
+    validate_subtype_spec(spec)
 
     if residual_amplitude_log_sigma < 0:
-        raise ValueError(
-            "residual_amplitude_log_sigma "
-            "must be nonnegative."
-        )
+        raise ValueError("residual_amplitude_log_sigma " "must be nonnegative.")
 
     if residual_center_sigma_cm1 < 0:
-        raise ValueError(
-            "residual_center_sigma_cm1 "
-            "must be nonnegative."
-        )
+        raise ValueError("residual_center_sigma_cm1 " "must be nonnegative.")
 
-    groups = {
-        group.name: group
-        for group
-        in spec.correlated_groups
-    }
+    groups = {group.name: group for group in spec.correlated_groups}
 
     group_state = {}
 
@@ -341,25 +273,16 @@ def sample_subtype_peak_state(
 
         if group.controls_presence:
 
-            present = bool(
-                rng.random()
-                <= group.joint_presence_prob
-            )
+            present = bool(rng.random() <= group.joint_presence_prob)
 
         else:
             present = True
 
-        amplitude_latent = float(
-            rng.normal()
-        )
+        amplitude_latent = float(rng.normal())
 
-        center_latent = float(
-            rng.normal()
-        )
+        center_latent = float(rng.normal())
 
-        group_state[
-            name
-        ] = {
+        group_state[name] = {
             "present": present,
             "amplitude_latent": amplitude_latent,
             "center_latent": center_latent,
@@ -369,43 +292,23 @@ def sample_subtype_peak_state(
 
     for peak in spec.peaks:
 
-        present = bool(
-            rng.random()
-            <= peak.presence_prob
-        )
+        present = bool(rng.random() <= peak.presence_prob)
 
         log_amplitude_shift = 0.0
         center_shift = 0.0
 
         for group_name in peak.group_names:
 
-            group = groups[
-                group_name
-            ]
+            group = groups[group_name]
 
-            state = group_state[
-                group_name
-            ]
+            state = group_state[group_name]
 
-            if (
-                group.controls_presence
-                and not state["present"]
-            ):
+            if group.controls_presence and not state["present"]:
                 present = False
 
-            log_amplitude_shift += (
-                group.amplitude_log_sigma
-                * state[
-                    "amplitude_latent"
-                ]
-            )
+            log_amplitude_shift += group.amplitude_log_sigma * state["amplitude_latent"]
 
-            center_shift += (
-                group.center_shift_sigma_cm1
-                * state[
-                    "center_latent"
-                ]
-            )
+            center_shift += group.center_shift_sigma_cm1 * state["center_latent"]
 
         residual_log_amplitude = float(
             rng.normal(
@@ -423,32 +326,20 @@ def sample_subtype_peak_state(
 
         if peak.relative_intensity > 0:
 
-            intensity = (
-                peak.relative_intensity
-                * np.exp(
-                    log_amplitude_shift
-                    + residual_log_amplitude
-                )
+            intensity = peak.relative_intensity * np.exp(
+                log_amplitude_shift + residual_log_amplitude
             )
 
         else:
             intensity = 0.0
 
-        center = (
-            peak.center_cm1
-            + center_shift
-            + residual_center_shift
-        )
+        center = peak.center_cm1 + center_shift + residual_center_shift
 
         realized.append(
             RealizedPeakV2(
                 label=peak.label,
-                center_cm1=float(
-                    center
-                ),
-                relative_intensity=float(
-                    intensity
-                ),
+                center_cm1=float(center),
+                relative_intensity=float(intensity),
                 hwhm_cm1=peak.hwhm_cm1,
                 present=present,
             )
@@ -456,16 +347,10 @@ def sample_subtype_peak_state(
 
     metadata = {
         "subtype": spec.name,
-        "biochemical_class": (
-            spec.biochemical_class
-        ),
+        "biochemical_class": (spec.biochemical_class),
         "group_state": group_state,
-        "residual_amplitude_log_sigma": float(
-            residual_amplitude_log_sigma
-        ),
-        "residual_center_sigma_cm1": float(
-            residual_center_sigma_cm1
-        ),
+        "residual_amplitude_log_sigma": float(residual_amplitude_log_sigma),
+        "residual_center_sigma_cm1": float(residual_center_sigma_cm1),
     }
 
     return (

@@ -6,7 +6,6 @@ import numpy as np
 
 from CARSBench.api import generate_dataset
 
-
 H_DOMAIN = "H_biochemical_source"
 I_DOMAIN = "I_biochemical_target"
 
@@ -51,18 +50,11 @@ def spectral_angle(
         dtype=np.float64,
     )
 
-    na = float(
-        np.linalg.norm(a)
-    )
+    na = float(np.linalg.norm(a))
 
-    nb = float(
-        np.linalg.norm(b)
-    )
+    nb = float(np.linalg.norm(b))
 
-    if (
-        na <= 1e-12
-        or nb <= 1e-12
-    ):
+    if na <= 1e-12 or nb <= 1e-12:
         return np.nan
 
     cosine = float(
@@ -81,11 +73,7 @@ def spectral_angle(
         )
     )
 
-    return float(
-        np.arccos(
-            cosine
-        )
-    )
+    return float(np.arccos(cosine))
 
 
 def collect_domain(
@@ -98,19 +86,11 @@ def collect_domain(
     )
 
     targets = np.stack(
-        [
-            sample.raman_target
-            for sample in batch.samples
-        ],
+        [sample.raman_target for sample in batch.samples],
         axis=0,
     )
 
-    metadata = [
-        sample.metadata.parameters[
-            "resonant_info"
-        ]
-        for sample in batch.samples
-    ]
+    metadata = [sample.metadata.parameters["resonant_info"] for sample in batch.samples]
 
     return (
         batch,
@@ -154,9 +134,7 @@ def print_component_summary(
             )
         )
 
-        count_distribution[
-            n_components
-        ] += 1
+        count_distribution[n_components] += 1
 
         peak_counts.append(
             int(
@@ -168,27 +146,15 @@ def print_component_summary(
         )
 
         for component in components:
-            occurrence[
-                component
-            ] += 1
+            occurrence[component] += 1
 
         if len(weights) >= 2:
-            minor_component_fractions.append(
-                float(
-                    np.min(weights)
-                )
-            )
+            minor_component_fractions.append(float(np.min(weights)))
 
         if "glycogen" in components:
-            idx = components.index(
-                "glycogen"
-            )
+            idx = components.index("glycogen")
 
-            glycogen_weights.append(
-                float(
-                    weights[idx]
-                )
-            )
+            glycogen_weights.append(float(weights[idx]))
 
     print()
     print("=" * 72)
@@ -197,20 +163,12 @@ def print_component_summary(
 
     print(
         "Component occurrence counts:",
-        dict(
-            sorted(
-                occurrence.items()
-            )
-        ),
+        dict(sorted(occurrence.items())),
     )
 
     print(
         "Number of components per sample:",
-        dict(
-            sorted(
-                count_distribution.items()
-            )
-        ),
+        dict(sorted(count_distribution.items())),
     )
 
     print(
@@ -252,13 +210,9 @@ def random_within_domain_angles(
 ) -> np.ndarray:
     angles = []
 
-    n = len(
-        targets
-    )
+    n = len(targets)
 
-    while len(
-        angles
-    ) < NUM_RANDOM_PAIRS:
+    while len(angles) < NUM_RANDOM_PAIRS:
         i = int(
             rng.integers(
                 0,
@@ -282,9 +236,7 @@ def random_within_domain_angles(
         )
 
         if np.isfinite(angle):
-            angles.append(
-                angle
-            )
+            angles.append(angle)
 
     return np.asarray(
         angles,
@@ -299,9 +251,7 @@ def random_cross_domain_angles(
 ) -> np.ndarray:
     angles = []
 
-    for _ in range(
-        NUM_RANDOM_PAIRS
-    ):
+    for _ in range(NUM_RANDOM_PAIRS):
         h_idx = int(
             rng.integers(
                 0,
@@ -322,9 +272,7 @@ def random_cross_domain_angles(
         )
 
         if np.isfinite(angle):
-            angles.append(
-                angle
-            )
+            angles.append(angle)
 
     return np.asarray(
         angles,
@@ -337,17 +285,13 @@ def main() -> None:
         h_batch,
         h_targets,
         h_metadata,
-    ) = collect_domain(
-        H_DOMAIN
-    )
+    ) = collect_domain(H_DOMAIN)
 
     (
         i_batch,
         i_targets,
         i_metadata,
-    ) = collect_domain(
-        I_DOMAIN
-    )
+    ) = collect_domain(I_DOMAIN)
 
     print_component_summary(
         H_DOMAIN,
@@ -359,30 +303,22 @@ def main() -> None:
         i_metadata,
     )
 
-    rng = np.random.default_rng(
-        PAIR_SEED
+    rng = np.random.default_rng(PAIR_SEED)
+
+    h_within = random_within_domain_angles(
+        h_targets,
+        rng,
     )
 
-    h_within = (
-        random_within_domain_angles(
-            h_targets,
-            rng,
-        )
+    i_within = random_within_domain_angles(
+        i_targets,
+        rng,
     )
 
-    i_within = (
-        random_within_domain_angles(
-            i_targets,
-            rng,
-        )
-    )
-
-    cross = (
-        random_cross_domain_angles(
-            h_targets,
-            i_targets,
-            rng,
-        )
+    cross = random_cross_domain_angles(
+        h_targets,
+        i_targets,
+        rng,
     )
 
     print()
@@ -392,23 +328,17 @@ def main() -> None:
 
     print(
         "H vs H:",
-        summarize(
-            h_within
-        ),
+        summarize(h_within),
     )
 
     print(
         "I vs I:",
-        summarize(
-            i_within
-        ),
+        summarize(i_within),
     )
 
     print(
         "H vs I:",
-        summarize(
-            cross
-        ),
+        summarize(cross),
     )
 
     # ---------------------------------------------------------
@@ -429,20 +359,11 @@ def main() -> None:
             )
         )
 
-        assert components.issubset(
-            h_allowed
-        )
+        assert components.issubset(h_allowed)
 
-        assert (
-            "glycogen"
-            not in components
-        )
+        assert "glycogen" not in components
 
-        assert (
-            2
-            <= len(components)
-            <= 3
-        )
+        assert 2 <= len(components) <= 3
 
     for info in i_metadata:
         components = set(
@@ -452,21 +373,12 @@ def main() -> None:
             )
         )
 
-        assert (
-            "glycogen"
-            in components
-        )
+        assert "glycogen" in components
 
-        assert (
-            2
-            <= len(components)
-            <= 3
-        )
+        assert 2 <= len(components) <= 3
 
     print()
-    print(
-        "Chemistry-domain membership checks passed."
-    )
+    print("Chemistry-domain membership checks passed.")
 
 
 if __name__ == "__main__":

@@ -111,6 +111,7 @@ def build_baseline(
 
     raise ValueError(f"Unsupported baseline family: {family!r}")
 
+
 def build_optical_background(
     axis: np.ndarray,
     rng: np.random.Generator,
@@ -160,9 +161,7 @@ def build_optical_background(
     )
 
     if fraction < 0.0:
-        raise ValueError(
-            "Optical background fraction must be nonnegative."
-        )
+        raise ValueError("Optical background fraction must be nonnegative.")
 
     amplitude = fraction * max(
         float(scale),
@@ -200,14 +199,9 @@ def build_optical_background(
             shape_std,
         )
 
-        log_shape = (
-            c1 * x
-            + c2 * x**2
-        )
+        log_shape = c1 * x + c2 * x**2
 
-        shape = np.exp(
-            log_shape
-        )
+        shape = np.exp(log_shape)
 
         # Normalize so that `amplitude` approximately controls
         # the mean optical-background strength.

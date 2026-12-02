@@ -49,9 +49,7 @@ def test_flat_optical_background_is_nonnegative():
         scale=2.0,
     )
 
-    assert np.all(
-        background >= 0.0
-    )
+    assert np.all(background >= 0.0)
 
     np.testing.assert_allclose(
         background,
@@ -79,12 +77,8 @@ def test_smooth_optical_background_is_nonnegative():
     )
 
     assert background.shape == axis.shape
-    assert np.all(
-        np.isfinite(background)
-    )
-    assert np.all(
-        background >= 0.0
-    )
+    assert np.all(np.isfinite(background))
+    assert np.all(background >= 0.0)
 
 
 def test_electronic_baseline_has_correct_shape():
@@ -107,6 +101,4 @@ def test_electronic_baseline_has_correct_shape():
 
     assert baseline.shape == axis.shape
 
-    assert np.all(
-        np.isfinite(baseline)
-    )
+    assert np.all(np.isfinite(baseline))

@@ -16,9 +16,7 @@ def test_per_sample_generation_is_reproducible():
         seed=42,
     )
 
-    assert len(batch1.samples) == len(
-        batch2.samples
-    )
+    assert len(batch1.samples) == len(batch2.samples)
 
     for sample1, sample2 in zip(
         batch1.samples,
@@ -34,6 +32,7 @@ def test_per_sample_generation_is_reproducible():
             sample2.raman_target,
         )
 
+
 def test_samples_are_not_identical():
     batch = generate_dataset(
         num_samples=10,
@@ -41,17 +40,13 @@ def test_samples_are_not_identical():
         seed=42,
     )
 
-    spectra = np.stack(
-        [
-            sample.spectrum
-            for sample in batch.samples
-        ]
-    )
+    spectra = np.stack([sample.spectrum for sample in batch.samples])
 
     assert not np.allclose(
         spectra[0],
         spectra[1],
     )
+
 
 def test_resolved_parameters_vary_between_samples():
     batch = generate_dataset(
@@ -61,10 +56,7 @@ def test_resolved_parameters_vary_between_samples():
     )
 
     configs = [
-        sample.metadata.parameters[
-            "resolved_config"
-        ]
-        for sample in batch.samples
+        sample.metadata.parameters["resolved_config"] for sample in batch.samples
     ]
 
     # Remove axis because A_typical deliberately keeps
@@ -72,19 +64,12 @@ def test_resolved_parameters_vary_between_samples():
     non_axis_configs = []
 
     for cfg in configs:
-        reduced = {
-            key: value
-            for key, value in cfg.items()
-            if key != "axis"
-        }
+        reduced = {key: value for key, value in cfg.items() if key != "axis"}
 
-        non_axis_configs.append(
-            repr(reduced)
-        )
+        non_axis_configs.append(repr(reduced))
 
-    assert len(
-        set(non_axis_configs)
-    ) > 1
+    assert len(set(non_axis_configs)) > 1
+
 
 def test_typical_domain_axis_is_fixed():
     batch = generate_dataset(
@@ -93,15 +78,14 @@ def test_typical_domain_axis_is_fixed():
         seed=42,
     )
 
-    reference_axis = (
-        batch.samples[0].axis
-    )
+    reference_axis = batch.samples[0].axis
 
     for sample in batch.samples[1:]:
         np.testing.assert_allclose(
             sample.axis,
             reference_axis,
         )
+
 
 def test_window_shift_domain_varies_observation_window():
     batch = generate_dataset(
@@ -137,10 +121,7 @@ def test_window_shift_domain_varies_observation_window():
     # Observation windows should vary between samples.
     # ---------------------------------------------------------
 
-    mask_signatures = {
-        sample.observation_mask.tobytes()
-        for sample in batch.samples
-    }
+    mask_signatures = {sample.observation_mask.tobytes() for sample in batch.samples}
 
     assert len(mask_signatures) > 1
 
@@ -149,31 +130,19 @@ def test_window_shift_domain_varies_observation_window():
     # ---------------------------------------------------------
 
     for sample in batch.samples:
-        assert (
-            sample.observation_mask.shape
-            == sample.axis.shape
-        )
+        assert sample.observation_mask.shape == sample.axis.shape
 
-        assert (
-            sample.observation_mask.dtype
-            == np.bool_
-        )
+        assert sample.observation_mask.dtype == np.bool_
 
         # F must observe at least part of the spectrum.
-        assert np.any(
-            sample.observation_mask
-        )
+        assert np.any(sample.observation_mask)
 
         # F is a partial-window domain, so at least some points
         # should be unobserved.
-        assert np.any(
-            ~sample.observation_mask
-        )
+        assert np.any(~sample.observation_mask)
 
         # Unobserved model-input coordinates are explicitly zero.
         np.testing.assert_allclose(
-            sample.spectrum[
-                ~sample.observation_mask
-            ],
+            sample.spectrum[~sample.observation_mask],
             0.0,
         )

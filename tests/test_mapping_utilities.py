@@ -1,13 +1,13 @@
-from CARSBench.utils.mappings import merge_nested_dicts
 from CARSBench.configs.resolver import (
     merge_nested_dicts as resolver_merge,
-)
-from CARSBench.domains.samplers import (
-    merge_nested_dicts as sampler_merge,
 )
 from CARSBench.domains import (
     merge_nested_dicts as domain_merge,
 )
+from CARSBench.domains.samplers import (
+    merge_nested_dicts as sampler_merge,
+)
+from CARSBench.utils.mappings import merge_nested_dicts
 
 
 def test_backward_compatible_imports():

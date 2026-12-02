@@ -32,91 +32,37 @@ class NormalizationStats:
         self,
     ) -> None:
         if self.num_samples <= 0:
-            raise ValueError(
-                "num_samples must be positive."
-            )
+            raise ValueError("num_samples must be positive.")
 
-        if (
-            self.num_observed_spectrum_values
-            <= 0
-        ):
-            raise ValueError(
-                "num_observed_spectrum_values "
-                "must be positive."
-            )
+        if self.num_observed_spectrum_values <= 0:
+            raise ValueError("num_observed_spectrum_values " "must be positive.")
 
         if self.num_target_values <= 0:
-            raise ValueError(
-                "num_target_values must be positive."
-            )
+            raise ValueError("num_target_values must be positive.")
 
-        if not np.isfinite(
-            self.spectrum_mean
-        ):
-            raise ValueError(
-                "spectrum_mean must be finite."
-            )
+        if not np.isfinite(self.spectrum_mean):
+            raise ValueError("spectrum_mean must be finite.")
 
-        if not np.isfinite(
-            self.target_mean
-        ):
-            raise ValueError(
-                "target_mean must be finite."
-            )
+        if not np.isfinite(self.target_mean):
+            raise ValueError("target_mean must be finite.")
 
-        if (
-            not np.isfinite(
-                self.spectrum_std
-            )
-            or self.spectrum_std <= 0.0
-        ):
-            raise ValueError(
-                "spectrum_std must be finite "
-                "and positive."
-            )
+        if not np.isfinite(self.spectrum_std) or self.spectrum_std <= 0.0:
+            raise ValueError("spectrum_std must be finite " "and positive.")
 
-        if (
-            not np.isfinite(
-                self.target_std
-            )
-            or self.target_std <= 0.0
-        ):
-            raise ValueError(
-                "target_std must be finite "
-                "and positive."
-            )
+        if not np.isfinite(self.target_std) or self.target_std <= 0.0:
+            raise ValueError("target_std must be finite " "and positive.")
 
     def to_dict(
         self,
     ) -> dict:
         return {
-            "spectrum_mean": float(
-                self.spectrum_mean
-            ),
-
-            "spectrum_std": float(
-                self.spectrum_std
-            ),
-
-            "target_mean": float(
-                self.target_mean
-            ),
-
-            "target_std": float(
-                self.target_std
-            ),
-
-            "num_samples": int(
-                self.num_samples
-            ),
-
-            "num_observed_spectrum_values": int(
-                self.num_observed_spectrum_values
-            ),
-
-            "num_target_values": int(
-                self.num_target_values
-            ),
+            "spectrum_mean": float(self.spectrum_mean),
+            "spectrum_std": float(self.spectrum_std),
+            "target_mean": float(self.target_mean),
+            "target_std": float(self.target_std),
+            "num_samples": int(self.num_samples),
+            "num_observed_spectrum_values": int(self.num_observed_spectrum_values),
+            "num_target_values": int(self.num_target_values),
         }
 
     @classmethod
@@ -125,47 +71,13 @@ class NormalizationStats:
         data: dict,
     ) -> "NormalizationStats":
         return cls(
-            spectrum_mean=float(
-                data[
-                    "spectrum_mean"
-                ]
-            ),
-
-            spectrum_std=float(
-                data[
-                    "spectrum_std"
-                ]
-            ),
-
-            target_mean=float(
-                data[
-                    "target_mean"
-                ]
-            ),
-
-            target_std=float(
-                data[
-                    "target_std"
-                ]
-            ),
-
-            num_samples=int(
-                data[
-                    "num_samples"
-                ]
-            ),
-
-            num_observed_spectrum_values=int(
-                data[
-                    "num_observed_spectrum_values"
-                ]
-            ),
-
-            num_target_values=int(
-                data[
-                    "num_target_values"
-                ]
-            ),
+            spectrum_mean=float(data["spectrum_mean"]),
+            spectrum_std=float(data["spectrum_std"]),
+            target_mean=float(data["target_mean"]),
+            target_std=float(data["target_std"]),
+            num_samples=int(data["num_samples"]),
+            num_observed_spectrum_values=int(data["num_observed_spectrum_values"]),
+            num_target_values=int(data["num_target_values"]),
         )
 
 
@@ -177,20 +89,11 @@ def _mean_and_std_from_sums(
     name: str,
 ) -> tuple[float, float]:
     if count <= 0:
-        raise ValueError(
-            f"No values available for {name}."
-        )
+        raise ValueError(f"No values available for {name}.")
 
-    mean = (
-        value_sum
-        / count
-    )
+    mean = value_sum / count
 
-    variance = (
-        value_squared_sum
-        / count
-        - mean * mean
-    )
+    variance = value_squared_sum / count - mean * mean
 
     # Small negative values are possible from floating-point
     # cancellation.
@@ -199,22 +102,10 @@ def _mean_and_std_from_sums(
         0.0,
     )
 
-    std = float(
-        np.sqrt(
-            variance
-        )
-    )
+    std = float(np.sqrt(variance))
 
-    if (
-        not np.isfinite(
-            std
-        )
-        or std <= 0.0
-    ):
-        raise ValueError(
-            f"{name} standard deviation "
-            f"is invalid: {std}"
-        )
+    if not np.isfinite(std) or std <= 0.0:
+        raise ValueError(f"{name} standard deviation " f"is invalid: {std}")
 
     return (
         float(mean),
@@ -256,25 +147,15 @@ def fit_normalization(
     float32.
     """
     if num_samples is None:
-        num_samples = len(
-            dataset
-        )
+        num_samples = len(dataset)
 
-    num_samples = int(
-        num_samples
-    )
+    num_samples = int(num_samples)
 
     if num_samples <= 0:
-        raise ValueError(
-            "num_samples must be positive."
-        )
+        raise ValueError("num_samples must be positive.")
 
-    if num_samples > len(
-        dataset
-    ):
-        raise ValueError(
-            "num_samples exceeds dataset size."
-        )
+    if num_samples > len(dataset):
+        raise ValueError("num_samples exceeds dataset size.")
 
     spectrum_sum = 0.0
     spectrum_squared_sum = 0.0
@@ -284,37 +165,25 @@ def fit_normalization(
     target_squared_sum = 0.0
     target_count = 0
 
-    for index in range(
-        num_samples
-    ):
-        item = dataset[
-            index
-        ]
+    for index in range(num_samples):
+        item = dataset[index]
 
         spectrum = np.asarray(
-            item[
-                "spectrum"
-            ],
+            item["spectrum"],
             dtype=np.float64,
         )
 
         mask = np.asarray(
-            item[
-                "observation_mask"
-            ],
+            item["observation_mask"],
             dtype=bool,
         )
 
         target = np.asarray(
-            item[
-                "target"
-            ],
+            item["target"],
             dtype=np.float64,
         )
 
-        observed = spectrum[
-            mask
-        ]
+        observed = spectrum[mask]
 
         spectrum_sum += float(
             np.sum(
@@ -330,9 +199,7 @@ def fit_normalization(
             )
         )
 
-        spectrum_count += int(
-            observed.size
-        )
+        spectrum_count += int(observed.size)
 
         target_sum += float(
             np.sum(
@@ -348,60 +215,30 @@ def fit_normalization(
             )
         )
 
-        target_count += int(
-            target.size
-        )
+        target_count += int(target.size)
 
-    spectrum_mean, spectrum_std = (
-        _mean_and_std_from_sums(
-            value_sum=spectrum_sum,
-            value_squared_sum=(
-                spectrum_squared_sum
-            ),
-            count=spectrum_count,
-            name="spectrum",
-        )
+    spectrum_mean, spectrum_std = _mean_and_std_from_sums(
+        value_sum=spectrum_sum,
+        value_squared_sum=(spectrum_squared_sum),
+        count=spectrum_count,
+        name="spectrum",
     )
 
-    target_mean, target_std = (
-        _mean_and_std_from_sums(
-            value_sum=target_sum,
-            value_squared_sum=(
-                target_squared_sum
-            ),
-            count=target_count,
-            name="target",
-        )
+    target_mean, target_std = _mean_and_std_from_sums(
+        value_sum=target_sum,
+        value_squared_sum=(target_squared_sum),
+        count=target_count,
+        name="target",
     )
 
     return NormalizationStats(
-        spectrum_mean=(
-            spectrum_mean
-        ),
-
-        spectrum_std=(
-            spectrum_std
-        ),
-
-        target_mean=(
-            target_mean
-        ),
-
-        target_std=(
-            target_std
-        ),
-
-        num_samples=(
-            num_samples
-        ),
-
-        num_observed_spectrum_values=(
-            spectrum_count
-        ),
-
-        num_target_values=(
-            target_count
-        ),
+        spectrum_mean=(spectrum_mean),
+        spectrum_std=(spectrum_std),
+        target_mean=(target_mean),
+        target_std=(target_std),
+        num_samples=(num_samples),
+        num_observed_spectrum_values=(spectrum_count),
+        num_target_values=(target_count),
     )
 
 
@@ -426,18 +263,9 @@ def normalize_spectrum(
     )
 
     if spectrum.shape != mask.shape:
-        raise ValueError(
-            "spectrum and observation_mask "
-            "must have identical shapes."
-        )
+        raise ValueError("spectrum and observation_mask " "must have identical shapes.")
 
-    normalized = (
-        (
-            spectrum
-            - stats.spectrum_mean
-        )
-        / stats.spectrum_std
-    ).astype(
+    normalized = ((spectrum - stats.spectrum_mean) / stats.spectrum_std).astype(
         np.float32,
         copy=False,
     )
@@ -465,13 +293,7 @@ def normalize_target(
         dtype=np.float32,
     )
 
-    return (
-        (
-            target
-            - stats.target_mean
-        )
-        / stats.target_std
-    ).astype(
+    return ((target - stats.target_mean) / stats.target_std).astype(
         np.float32,
         copy=False,
     )
@@ -486,11 +308,7 @@ def denormalize_target(
         dtype=np.float32,
     )
 
-    return (
-        normalized_target
-        * stats.target_std
-        + stats.target_mean
-    ).astype(
+    return (normalized_target * stats.target_std + stats.target_mean).astype(
         np.float32,
         copy=False,
     )
@@ -505,26 +323,18 @@ def prepare_model_item(
     used for baseline training.
     """
     spectrum = normalize_spectrum(
-        item[
-            "spectrum"
-        ],
-        item[
-            "observation_mask"
-        ],
+        item["spectrum"],
+        item["observation_mask"],
         stats,
     )
 
     mask = np.asarray(
-        item[
-            "observation_mask"
-        ],
+        item["observation_mask"],
         dtype=np.float32,
     )
 
     target = normalize_target(
-        item[
-            "target"
-        ],
+        item["target"],
         stats,
     )
 
@@ -542,32 +352,16 @@ def prepare_model_item(
     return {
         "input": model_input,
         "target": target,
-
         "raw_target": np.asarray(
-            item[
-                "target"
-            ],
+            item["target"],
             dtype=np.float32,
         ),
-
         "observation_mask": mask,
-
         "axis": np.asarray(
-            item[
-                "axis"
-            ],
+            item["axis"],
             dtype=np.float32,
         ),
-
-        "dataset_index": item[
-            "dataset_index"
-        ],
-
-        "sample_index": item[
-            "sample_index"
-        ],
-
-        "domain_name": item[
-            "domain_name"
-        ],
+        "dataset_index": item["dataset_index"],
+        "sample_index": item["sample_index"],
+        "domain_name": item["domain_name"],
     }

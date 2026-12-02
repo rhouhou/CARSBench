@@ -17,22 +17,12 @@ from CARSBench.ml import (
     select_device,
 )
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
-GENERATOR = (
-    ROOT
-    / "scripts"
-    / "01_generate_full_dataset.py"
-)
+GENERATOR = ROOT / "scripts" / "01_generate_full_dataset.py"
 
 
-DEFAULT_MODEL_ROOT = (
-    ROOT
-    / "results"
-    / "chemistry_smoke"
-    / "H_train256_seed101"
-)
+DEFAULT_MODEL_ROOT = ROOT / "results" / "chemistry_smoke" / "H_train256_seed101"
 
 
 DIAGNOSTIC_DOMAINS = {
@@ -59,21 +49,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--data-root",
         type=Path,
-        default=(
-            ROOT
-            / "data"
-            / "carsbench_chemistry_diagnostic"
-        ),
+        default=(ROOT / "data" / "carsbench_chemistry_diagnostic"),
     )
 
     parser.add_argument(
         "--output-root",
         type=Path,
-        default=(
-            ROOT
-            / "results"
-            / "chemistry_diagnostic"
-        ),
+        default=(ROOT / "results" / "chemistry_diagnostic"),
     )
 
     parser.add_argument(
@@ -125,24 +107,17 @@ def generate_domain(
     command = [
         sys.executable,
         str(GENERATOR),
-
         "--output-root",
         str(output_root),
-
         "--samples-per-domain",
         str(samples),
-
         "--start-index",
         str(start_index),
-
         "--chunk-size",
         str(chunk_size),
-
         "--seed",
         str(seed),
-
         "--overwrite",
-
         "--domains",
         domain,
     ]
@@ -167,15 +142,9 @@ def summarize(
     )
 
     return {
-        "mean": float(
-            np.mean(values)
-        ),
-        "median": float(
-            np.median(values)
-        ),
-        "std": float(
-            np.std(values)
-        ),
+        "mean": float(np.mean(values)),
+        "median": float(np.median(values)),
+        "std": float(np.std(values)),
         "p05": float(
             np.percentile(
                 values,
@@ -205,81 +174,25 @@ def target_statistics(
     mean_values = []
     l1_values = []
 
-    for index in range(
-        len(dataset)
-    ):
+    for index in range(len(dataset)):
         target = np.asarray(
-            dataset[index][
-                "target"
-            ],
+            dataset[index]["target"],
             dtype=np.float64,
-        ).reshape(
-            -1
-        )
+        ).reshape(-1)
 
-        rms_values.append(
-            float(
-                np.sqrt(
-                    np.mean(
-                        target
-                        * target
-                    )
-                )
-            )
-        )
+        rms_values.append(float(np.sqrt(np.mean(target * target))))
 
-        max_values.append(
-            float(
-                np.max(
-                    np.abs(
-                        target
-                    )
-                )
-            )
-        )
+        max_values.append(float(np.max(np.abs(target))))
 
-        mean_values.append(
-            float(
-                np.mean(
-                    target
-                )
-            )
-        )
+        mean_values.append(float(np.mean(target)))
 
-        l1_values.append(
-            float(
-                np.mean(
-                    np.abs(
-                        target
-                    )
-                )
-            )
-        )
+        l1_values.append(float(np.mean(np.abs(target))))
 
     return {
-        "target_rms": summarize(
-            np.asarray(
-                rms_values
-            )
-        ),
-
-        "target_max_abs": summarize(
-            np.asarray(
-                max_values
-            )
-        ),
-
-        "target_mean": summarize(
-            np.asarray(
-                mean_values
-            )
-        ),
-
-        "target_mean_abs": summarize(
-            np.asarray(
-                l1_values
-            )
-        ),
+        "target_rms": summarize(np.asarray(rms_values)),
+        "target_max_abs": summarize(np.asarray(max_values)),
+        "target_mean": summarize(np.asarray(mean_values)),
+        "target_mean_abs": summarize(np.asarray(l1_values)),
     }
 
 
@@ -287,15 +200,7 @@ def metric_mean(
     evaluation: dict,
     metric: str,
 ) -> float:
-    return float(
-        evaluation[
-            "metrics"
-        ][
-            metric
-        ][
-            "mean"
-        ]
-    )
+    return float(evaluation["metrics"][metric]["mean"])
 
 
 def print_result(
@@ -304,67 +209,35 @@ def print_result(
     target_stats: dict,
 ) -> None:
     print()
-    print(
-        domain_name
-    )
+    print(domain_name)
 
-    print(
-        "-" * len(
-            domain_name
-        )
-    )
+    print("-" * len(domain_name))
 
-    print(
-        "Retrieval:"
-    )
+    print("Retrieval:")
 
-    print(
-        f"  RMSE           "
-        f"{metric_mean(evaluation, 'rmse'):.6f}"
-    )
+    print(f"  RMSE           " f"{metric_mean(evaluation, 'rmse'):.6f}")
 
-    print(
-        f"  MAE            "
-        f"{metric_mean(evaluation, 'mae'):.6f}"
-    )
+    print(f"  MAE            " f"{metric_mean(evaluation, 'mae'):.6f}")
 
-    print(
-        f"  spectral angle "
-        f"{metric_mean(evaluation, 'spectral_angle'):.6f}"
-    )
+    print(f"  spectral angle " f"{metric_mean(evaluation, 'spectral_angle'):.6f}")
 
-    print(
-        "Target distribution:"
-    )
+    print("Target distribution:")
 
-    print(
-        f"  RMS mean       "
-        f"{target_stats['target_rms']['mean']:.6f}"
-    )
+    print(f"  RMS mean       " f"{target_stats['target_rms']['mean']:.6f}")
 
-    print(
-        f"  max|target|    "
-        f"{target_stats['target_max_abs']['mean']:.6f}"
-    )
+    print(f"  max|target|    " f"{target_stats['target_max_abs']['mean']:.6f}")
 
-    print(
-        f"  mean|target|   "
-        f"{target_stats['target_mean_abs']['mean']:.6f}"
-    )
+    print(f"  mean|target|   " f"{target_stats['target_mean_abs']['mean']:.6f}")
 
 
 def main() -> None:
     args = parse_args()
 
     if args.samples_per_domain <= 0:
-        raise ValueError(
-            "--samples-per-domain must be positive."
-        )
+        raise ValueError("--samples-per-domain must be positive.")
 
     if args.chunk_size <= 0:
-        raise ValueError(
-            "--chunk-size must be positive."
-        )
+        raise ValueError("--chunk-size must be positive.")
 
     # =========================================================
     # Generate larger independent evaluation sets
@@ -386,49 +259,29 @@ def main() -> None:
     # =========================================================
     # Load normalization from the ORIGINAL H training run
     # =========================================================
-    normalization_path = (
-        args.model_root
-        / "normalization.json"
-    )
+    normalization_path = args.model_root / "normalization.json"
 
     if not normalization_path.exists():
-        raise FileNotFoundError(
-            normalization_path
-        )
+        raise FileNotFoundError(normalization_path)
 
     with normalization_path.open(
         "r",
         encoding="utf-8",
     ) as handle:
-        normalization = (
-            NormalizationStats.from_dict(
-                json.load(
-                    handle
-                )
-            )
-        )
+        normalization = NormalizationStats.from_dict(json.load(handle))
 
     # =========================================================
     # Load fixed trained model
     # =========================================================
-    model_path = (
-        args.model_root
-        / "model.pt"
-    )
+    model_path = args.model_root / "model.pt"
 
     if not model_path.exists():
-        raise FileNotFoundError(
-            model_path
-        )
+        raise FileNotFoundError(model_path)
 
-    device = select_device(
-        args.device
-    )
+    device = select_device(args.device)
 
     print()
-    print(
-        f"Device: {device}"
-    )
+    print(f"Device: {device}")
 
     model = CARSBaselineCNN(
         in_channels=2,
@@ -442,13 +295,9 @@ def main() -> None:
         map_location=device,
     )
 
-    model.load_state_dict(
-        state_dict
-    )
+    model.load_state_dict(state_dict)
 
-    model.to(
-        device
-    )
+    model.to(device)
 
     model.eval()
 
@@ -458,10 +307,7 @@ def main() -> None:
     results = {}
 
     for domain_name in DIAGNOSTIC_DOMAINS:
-        dataset = ChunkedNPZDataset(
-            args.data_root
-            / domain_name
-        )
+        dataset = ChunkedNPZDataset(args.data_root / domain_name)
 
         evaluation = evaluate_model(
             model,
@@ -471,17 +317,11 @@ def main() -> None:
             batch_size=64,
         )
 
-        target_stats = target_statistics(
-            dataset
-        )
+        target_stats = target_statistics(dataset)
 
-        results[
-            domain_name
-        ] = {
+        results[domain_name] = {
             "evaluation": evaluation,
-            "target_statistics": (
-                target_stats
-            ),
+            "target_statistics": (target_stats),
         }
 
         print_result(
@@ -493,17 +333,9 @@ def main() -> None:
     # =========================================================
     # Direct H-versus-I comparison
     # =========================================================
-    h = results[
-        "H_biochemical_source"
-    ][
-        "evaluation"
-    ]
+    h = results["H_biochemical_source"]["evaluation"]
 
-    i = results[
-        "I_biochemical_target"
-    ][
-        "evaluation"
-    ]
+    i = results["I_biochemical_target"]["evaluation"]
 
     h_rmse = metric_mean(
         h,
@@ -526,63 +358,28 @@ def main() -> None:
     )
 
     comparison = {
-        "I_minus_H_rmse": (
-            i_rmse
-            - h_rmse
-        ),
-
-        "I_over_H_rmse": (
-            i_rmse
-            / h_rmse
-        ),
-
-        "I_minus_H_spectral_angle": (
-            i_angle
-            - h_angle
-        ),
-
-        "I_over_H_spectral_angle": (
-            i_angle
-            / h_angle
-        ),
+        "I_minus_H_rmse": (i_rmse - h_rmse),
+        "I_over_H_rmse": (i_rmse / h_rmse),
+        "I_minus_H_spectral_angle": (i_angle - h_angle),
+        "I_over_H_spectral_angle": (i_angle / h_angle),
     }
 
-    results[
-        "H_vs_I_comparison"
-    ] = comparison
+    results["H_vs_I_comparison"] = comparison
 
     print()
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
-    print(
-        "H vs I CHEMISTRY-SHIFT COMPARISON"
-    )
+    print("H vs I CHEMISTRY-SHIFT COMPARISON")
 
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
-    print(
-        f"I - H RMSE: "
-        f"{comparison['I_minus_H_rmse']:.6f}"
-    )
+    print(f"I - H RMSE: " f"{comparison['I_minus_H_rmse']:.6f}")
 
-    print(
-        f"I / H RMSE: "
-        f"{comparison['I_over_H_rmse']:.4f}"
-    )
+    print(f"I / H RMSE: " f"{comparison['I_over_H_rmse']:.4f}")
 
-    print(
-        f"I - H spectral angle: "
-        f"{comparison['I_minus_H_spectral_angle']:.6f}"
-    )
+    print(f"I - H spectral angle: " f"{comparison['I_minus_H_spectral_angle']:.6f}")
 
-    print(
-        f"I / H spectral angle: "
-        f"{comparison['I_over_H_spectral_angle']:.4f}"
-    )
+    print(f"I / H spectral angle: " f"{comparison['I_over_H_spectral_angle']:.4f}")
 
     # =========================================================
     # Save
@@ -592,10 +389,7 @@ def main() -> None:
         exist_ok=True,
     )
 
-    output_path = (
-        args.output_root
-        / "diagnostic.json"
-    )
+    output_path = args.output_root / "diagnostic.json"
 
     with output_path.open(
         "w",
@@ -608,14 +402,10 @@ def main() -> None:
             sort_keys=True,
         )
 
-        handle.write(
-            "\n"
-        )
+        handle.write("\n")
 
     print()
-    print(
-        f"Saved diagnostic: {output_path}"
-    )
+    print(f"Saved diagnostic: {output_path}")
 
 
 if __name__ == "__main__":

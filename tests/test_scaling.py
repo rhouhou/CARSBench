@@ -53,12 +53,10 @@ def test_scale_to_requested_ratio():
 
     target_ratio = 0.2
 
-    scaled_chi_r, scale_factor = (
-        scale_resonant_to_nrb_ratio(
-            chi_r,
-            chi_nr,
-            target_ratio,
-        )
+    scaled_chi_r, scale_factor = scale_resonant_to_nrb_ratio(
+        chi_r,
+        chi_nr,
+        target_ratio,
     )
 
     realized_ratio = resonant_to_nrb_ratio(
@@ -90,12 +88,10 @@ def test_scaling_preserves_resonant_shape():
         dtype=np.complex128,
     )
 
-    scaled_chi_r, scale_factor = (
-        scale_resonant_to_nrb_ratio(
-            chi_r,
-            chi_nr,
-            target_ratio=0.5,
-        )
+    scaled_chi_r, scale_factor = scale_resonant_to_nrb_ratio(
+        chi_r,
+        chi_nr,
+        target_ratio=0.5,
     )
 
     np.testing.assert_allclose(
@@ -123,9 +119,7 @@ def test_zero_nrb_raises_error():
     except ValueError:
         pass
     else:
-        raise AssertionError(
-            "Expected ValueError for zero NRB."
-        )
+        raise AssertionError("Expected ValueError for zero NRB.")
 
 
 def test_invalid_target_ratio_raises_error():
@@ -148,6 +142,4 @@ def test_invalid_target_ratio_raises_error():
     except ValueError:
         pass
     else:
-        raise AssertionError(
-            "Expected ValueError for non-positive target ratio."
-        )
+        raise AssertionError("Expected ValueError for non-positive target ratio.")

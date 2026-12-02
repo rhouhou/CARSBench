@@ -1,4 +1,3 @@
-import torch
 from torch import nn
 
 
@@ -24,15 +23,11 @@ class CARSBenchBiLSTM(nn.Module):
             dropout=0.1 if num_layers > 1 else 0.0,
         )
 
-        self.output_projection = nn.Linear(
-            2 * hidden_size, 1
-        )
+        self.output_projection = nn.Linear(2 * hidden_size, 1)
 
     def forward(self, x):
         if x.ndim != 3 or x.shape[1] != 1:
-            raise ValueError(
-                "Expected input shape (batch, 1, points)"
-            )
+            raise ValueError("Expected input shape (batch, 1, points)")
 
         sequence = x.transpose(1, 2).contiguous()
 

@@ -20,9 +20,7 @@ def gaussian_kernel1d(
 
     x = np.arange(-radius, radius + 1, dtype=np.float64)
 
-    kernel = np.exp(
-        -0.5 * (x / sigma_px) ** 2
-    )
+    kernel = np.exp(-0.5 * (x / sigma_px) ** 2)
 
     kernel /= np.sum(kernel)
 
@@ -60,14 +58,10 @@ def apply_psf(
     )
 
     if signal.shape != axis.shape:
-        raise ValueError(
-            "signal and axis must have the same shape."
-        )
+        raise ValueError("signal and axis must have the same shape.")
 
     if signal.ndim != 1:
-        raise ValueError(
-            "signal and axis must be one-dimensional."
-        )
+        raise ValueError("signal and axis must be one-dimensional.")
 
     if len(axis) < 2:
         return signal.copy()
@@ -78,33 +72,20 @@ def apply_psf(
     differences = np.diff(axis)
 
     if np.any(differences <= 0):
-        raise ValueError(
-            "axis must be strictly increasing."
-        )
+        raise ValueError("axis must be strictly increasing.")
 
-    delta = float(
-        np.mean(differences)
-    )
+    delta = float(np.mean(differences))
 
-    sigma_cm1 = fwhm_to_sigma(
-        fwhm_cm1
-    )
+    sigma_cm1 = fwhm_to_sigma(fwhm_cm1)
 
-    sigma_px = (
-        sigma_cm1
-        / delta
-    )
+    sigma_px = sigma_cm1 / delta
 
     if sigma_px <= 0:
         return signal.copy()
 
-    kernel = gaussian_kernel1d(
-        sigma_px
-    )
+    kernel = gaussian_kernel1d(sigma_px)
 
-    radius = (
-        len(kernel) - 1
-    ) // 2
+    radius = (len(kernel) - 1) // 2
 
     # For extremely short signals, reflection padding cannot
     # exceed the available number of samples.
@@ -128,9 +109,6 @@ def apply_psf(
         mode="same",
     )
 
-    blurred = blurred_padded[
-        pad_width:
-        pad_width + len(signal)
-    ]
+    blurred = blurred_padded[pad_width : pad_width + len(signal)]
 
     return blurred

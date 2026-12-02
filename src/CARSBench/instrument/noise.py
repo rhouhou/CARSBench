@@ -17,9 +17,7 @@ def expected_photoelectrons(
     cannot be negative.
     """
     if photoelectrons_per_intensity_unit <= 0:
-        raise ValueError(
-            "`photoelectrons_per_intensity_unit` must be positive."
-        )
+        raise ValueError("`photoelectrons_per_intensity_unit` must be positive.")
 
     signal = np.asarray(
         signal,
@@ -32,10 +30,7 @@ def expected_photoelectrons(
         None,
     )
 
-    return (
-        photoelectrons_per_intensity_unit
-        * signal_pos
-    )
+    return photoelectrons_per_intensity_unit * signal_pos
 
 
 def apply_shot_noise(
@@ -52,19 +47,12 @@ def apply_shot_noise(
     """
     lam = expected_photoelectrons(
         signal=signal,
-        photoelectrons_per_intensity_unit=(
-            photoelectrons_per_intensity_unit
-        ),
+        photoelectrons_per_intensity_unit=(photoelectrons_per_intensity_unit),
     )
 
-    counts = rng.poisson(
-        lam
-    )
+    counts = rng.poisson(lam)
 
-    return (
-        counts
-        / photoelectrons_per_intensity_unit
-    )
+    return counts / photoelectrons_per_intensity_unit
 
 
 def apply_read_noise(
@@ -81,24 +69,17 @@ def apply_read_noise(
     units before being added to the spectrum.
     """
     if read_noise_electrons < 0:
-        raise ValueError(
-            "`read_noise_electrons` must be non-negative."
-        )
+        raise ValueError("`read_noise_electrons` must be non-negative.")
 
     if photoelectrons_per_intensity_unit <= 0:
-        raise ValueError(
-            "`photoelectrons_per_intensity_unit` must be positive."
-        )
+        raise ValueError("`photoelectrons_per_intensity_unit` must be positive.")
 
     signal = np.asarray(
         signal,
         dtype=np.float64,
     )
 
-    sigma_intensity = (
-        read_noise_electrons
-        / photoelectrons_per_intensity_unit
-    )
+    sigma_intensity = read_noise_electrons / photoelectrons_per_intensity_unit
 
     noise = rng.normal(
         0.0,
@@ -144,20 +125,14 @@ def build_noise(
     out = apply_shot_noise(
         signal=signal,
         rng=rng,
-        photoelectrons_per_intensity_unit=(
-            photoelectron_scale
-        ),
+        photoelectrons_per_intensity_unit=(photoelectron_scale),
     )
 
     out = apply_read_noise(
         signal=out,
         rng=rng,
-        read_noise_electrons=(
-            read_noise_electrons
-        ),
-        photoelectrons_per_intensity_unit=(
-            photoelectron_scale
-        ),
+        read_noise_electrons=(read_noise_electrons),
+        photoelectrons_per_intensity_unit=(photoelectron_scale),
     )
 
     return out

@@ -7,7 +7,6 @@ import numpy as np
 
 from .lineshapes import lorentzian_complex
 
-
 # ============================================================
 # Peak specification
 # ============================================================
@@ -77,24 +76,18 @@ class PrototypeLibrary:
         self,
         prototype: PrototypeSpec,
     ) -> None:
-        self._prototypes[
-            prototype.name
-        ] = prototype
+        self._prototypes[prototype.name] = prototype
 
     def get(
         self,
         name: str,
     ) -> PrototypeSpec:
-        return self._prototypes[
-            name
-        ]
+        return self._prototypes[name]
 
     def names(
         self,
     ) -> List[str]:
-        return sorted(
-            self._prototypes.keys()
-        )
+        return sorted(self._prototypes.keys())
 
     def prototypes(
         self,
@@ -139,90 +132,51 @@ def sample_prototype_variant(
     realized_peaks = []
 
     for peak in prototype.peaks:
-        if not (
-            0.0
-            <= peak.presence_prob
-            <= 1.0
-        ):
-            raise ValueError(
-                "Peak presence_prob must lie in [0, 1]."
-            )
+        if not (0.0 <= peak.presence_prob <= 1.0):
+            raise ValueError("Peak presence_prob must lie in [0, 1].")
 
-        present = (
-            rng.random()
-            <= peak.presence_prob
-        )
+        present = rng.random() <= peak.presence_prob
 
         if not present:
             continue
 
-        center = (
-            peak.center
-            + rng.normal(
-                0.0,
-                peak.center_jitter_std,
-            )
+        center = peak.center + rng.normal(
+            0.0,
+            peak.center_jitter_std,
         )
 
-        width = (
-            peak.width
-            * rng.lognormal(
-                mean=0.0,
-                sigma=peak.width_jitter_std,
-            )
+        width = peak.width * rng.lognormal(
+            mean=0.0,
+            sigma=peak.width_jitter_std,
         )
 
-        peak_height = (
-            peak.amplitude
-            * rng.lognormal(
-                mean=0.0,
-                sigma=peak.amplitude_jitter_std,
-            )
+        peak_height = peak.amplitude * rng.lognormal(
+            mean=0.0,
+            sigma=peak.amplitude_jitter_std,
         )
 
-        lorentzian_numerator = (
-            peak_height
-            * width
-        )
+        lorentzian_numerator = peak_height * width
 
         chi += lorentzian_complex(
             axis=axis,
             center=float(center),
             gamma=float(width),
-            amplitude=float(
-                lorentzian_numerator
-            ),
+            amplitude=float(lorentzian_numerator),
         )
 
         realized_peaks.append(
             {
                 "source": prototype.name,
                 "kind": "prototype",
-                "center": float(
-                    center
-                ),
-                "width": float(
-                    width
-                ),
-                "amplitude": float(
-                    peak_height
-                ),
-                "lorentzian_numerator": float(
-                    lorentzian_numerator
-                ),
-                "base_center": float(
-                    peak.center
-                ),
-                "base_width": float(
-                    peak.width
-                ),
-                "base_amplitude": float(
-                    peak.amplitude
-                ),
+                "center": float(center),
+                "width": float(width),
+                "amplitude": float(peak_height),
+                "lorentzian_numerator": float(lorentzian_numerator),
+                "base_center": float(peak.center),
+                "base_width": float(peak.width),
+                "base_amplitude": float(peak.amplitude),
                 "prototype_scale": 1.0,
-                "presence_prob": float(
-                    peak.presence_prob
-                ),
+                "presence_prob": float(peak.presence_prob),
             }
         )
 
@@ -230,22 +184,12 @@ def sample_prototype_variant(
         return (
             chi,
             {
-                "prototype_name": (
-                    prototype.name
-                ),
+                "prototype_name": (prototype.name),
                 "prototype_scale": 1.0,
-                "num_realized_peaks": len(
-                    realized_peaks
-                ),
-                "realized_peaks": (
-                    realized_peaks
-                ),
-                "amplitude_semantics": (
-                    "isolated_imaginary_peak_height"
-                ),
-                "width_semantics": (
-                    "lorentzian_hwhm_cm1"
-                ),
+                "num_realized_peaks": len(realized_peaks),
+                "realized_peaks": (realized_peaks),
+                "amplitude_semantics": ("isolated_imaginary_peak_height"),
+                "width_semantics": ("lorentzian_hwhm_cm1"),
             },
         )
 
@@ -282,16 +226,10 @@ def sample_minor_background_peaks(
 
     realized_peaks = []
 
-    for _ in range(
-        n
-    ):
+    for _ in range(n):
         center = rng.uniform(
-            float(
-                axis.min()
-            ),
-            float(
-                axis.max()
-            ),
+            float(axis.min()),
+            float(axis.max()),
         )
 
         width = rng.uniform(
@@ -304,40 +242,23 @@ def sample_minor_background_peaks(
             amplitude_high,
         )
 
-        numerator = (
-            peak_height
-            * width
-        )
+        numerator = peak_height * width
 
         chi += lorentzian_complex(
             axis=axis,
-            center=float(
-                center
-            ),
-            gamma=float(
-                width
-            ),
-            amplitude=float(
-                numerator
-            ),
+            center=float(center),
+            gamma=float(width),
+            amplitude=float(numerator),
         )
 
         realized_peaks.append(
             {
                 "source": "minor_background",
                 "kind": "minor_background",
-                "center": float(
-                    center
-                ),
-                "width": float(
-                    width
-                ),
-                "amplitude": float(
-                    peak_height
-                ),
-                "lorentzian_numerator": float(
-                    numerator
-                ),
+                "center": float(center),
+                "width": float(width),
+                "amplitude": float(peak_height),
+                "lorentzian_numerator": float(numerator),
             }
         )
 
@@ -345,12 +266,8 @@ def sample_minor_background_peaks(
         return (
             chi,
             {
-                "num_realized_peaks": len(
-                    realized_peaks
-                ),
-                "realized_peaks": (
-                    realized_peaks
-                ),
+                "num_realized_peaks": len(realized_peaks),
+                "realized_peaks": (realized_peaks),
             },
         )
 
@@ -381,29 +298,17 @@ def sample_component_weights(
     for every component.
     """
     if n_components < 1:
-        raise ValueError(
-            "n_components must be at least 1."
-        )
+        raise ValueError("n_components must be at least 1.")
 
     if concentration <= 0.0:
-        raise ValueError(
-            "concentration must be positive."
-        )
+        raise ValueError("concentration must be positive.")
 
-    if not (
-        0.0
-        <= min_component_weight
-        < 1.0
-    ):
-        raise ValueError(
-            "min_component_weight must lie in [0, 1)."
-        )
+    if not (0.0 <= min_component_weight < 1.0):
+        raise ValueError("min_component_weight must lie in [0, 1).")
 
     if n_components == 1:
         if min_component_weight > 1.0:
-            raise ValueError(
-                "Invalid min_component_weight for one component."
-            )
+            raise ValueError("Invalid min_component_weight for one component.")
 
         return np.asarray(
             [1.0],
@@ -412,11 +317,7 @@ def sample_component_weights(
 
     # Equality would require exactly equal weights, which has zero
     # probability under a continuous Dirichlet distribution.
-    if (
-        n_components
-        * min_component_weight
-        >= 1.0
-    ):
+    if n_components * min_component_weight >= 1.0:
         raise ValueError(
             "min_component_weight is too large for the "
             f"requested {n_components} components."
@@ -431,23 +332,14 @@ def sample_component_weights(
     )
 
     if min_component_weight == 0.0:
-        return rng.dirichlet(
-            alpha
-        )
+        return rng.dirichlet(alpha)
 
     max_attempts = 100_000
 
-    for _ in range(
-        max_attempts
-    ):
-        weights = rng.dirichlet(
-            alpha
-        )
+    for _ in range(max_attempts):
+        weights = rng.dirichlet(alpha)
 
-        if np.all(
-            weights
-            >= min_component_weight
-        ):
+        if np.all(weights >= min_component_weight):
             return weights
 
     raise RuntimeError(
@@ -468,12 +360,8 @@ def sample_prototype_mixture(
     library: PrototypeLibrary,
     max_components: int = 3,
     min_components: int = 1,
-    allowed_prototypes: Optional[
-        Sequence[str]
-    ] = None,
-    required_prototypes: Optional[
-        Sequence[str]
-    ] = None,
+    allowed_prototypes: Optional[Sequence[str]] = None,
+    required_prototypes: Optional[Sequence[str]] = None,
     return_metadata: bool = False,
     minor_background_max_peaks: int = 1,
     component_weight_concentration: float = 2.5,
@@ -493,51 +381,20 @@ def sample_prototype_mixture(
         biochemical component.
     """
     names = (
-        list(
-            allowed_prototypes
-        )
-        if allowed_prototypes is not None
-        else library.names()
+        list(allowed_prototypes) if allowed_prototypes is not None else library.names()
     )
 
-    required = (
-        list(
-            required_prototypes
-        )
-        if required_prototypes is not None
-        else []
-    )
+    required = list(required_prototypes) if required_prototypes is not None else []
 
-    if len(
-        names
-    ) == 0:
-        raise ValueError(
-            "No prototypes available for mixture sampling."
-        )
+    if len(names) == 0:
+        raise ValueError("No prototypes available for mixture sampling.")
 
-    unknown = (
-        set(
-            names
-        )
-        - set(
-            library.names()
-        )
-    )
+    unknown = set(names) - set(library.names())
 
     if unknown:
-        raise ValueError(
-            "Unknown allowed prototype(s): "
-            f"{sorted(unknown)}"
-        )
+        raise ValueError("Unknown allowed prototype(s): " f"{sorted(unknown)}")
 
-    unknown_required = (
-        set(
-            required
-        )
-        - set(
-            names
-        )
-    )
+    unknown_required = set(required) - set(names)
 
     if unknown_required:
         raise ValueError(
@@ -546,58 +403,30 @@ def sample_prototype_mixture(
             f"{sorted(unknown_required)}"
         )
 
-    if (
-        len(
-            set(
-                required
-            )
-        )
-        != len(
-            required
-        )
-    ):
-        raise ValueError(
-            "required_prototypes must not contain duplicates."
-        )
+    if len(set(required)) != len(required):
+        raise ValueError("required_prototypes must not contain duplicates.")
 
     if min_components < 1:
-        raise ValueError(
-            "min_components must be at least 1."
-        )
+        raise ValueError("min_components must be at least 1.")
 
     if max_components < min_components:
-        raise ValueError(
-            "max_components must be >= min_components."
-        )
+        raise ValueError("max_components must be >= min_components.")
 
-    if (
-        component_weight_concentration
-        <= 0.0
-    ):
-        raise ValueError(
-            "component_weight_concentration "
-            "must be positive."
-        )
+    if component_weight_concentration <= 0.0:
+        raise ValueError("component_weight_concentration " "must be positive.")
 
     effective_max = min(
         max_components,
-        len(
-            names
-        ),
+        len(names),
     )
 
     effective_min = max(
         min_components,
-        len(
-            required
-        ),
+        len(required),
     )
 
     if effective_min > effective_max:
-        raise ValueError(
-            "The requested component constraints "
-            "cannot be satisfied."
-        )
+        raise ValueError("The requested component constraints " "cannot be satisfied.")
 
     n_components = int(
         rng.integers(
@@ -606,18 +435,9 @@ def sample_prototype_mixture(
         )
     )
 
-    remaining_count = (
-        n_components
-        - len(
-            required
-        )
-    )
+    remaining_count = n_components - len(required)
 
-    available_optional = [
-        name
-        for name in names
-        if name not in required
-    ]
+    available_optional = [name for name in names if name not in required]
 
     if remaining_count > 0:
         additional = rng.choice(
@@ -626,33 +446,17 @@ def sample_prototype_mixture(
             replace=False,
         )
 
-        chosen = (
-            required
-            + [
-                str(
-                    value
-                )
-                for value in additional
-            ]
-        )
+        chosen = required + [str(value) for value in additional]
 
     else:
-        chosen = list(
-            required
-        )
+        chosen = list(required)
 
-    rng.shuffle(
-        chosen
-    )
+    rng.shuffle(chosen)
 
     weights = sample_component_weights(
         n_components=n_components,
-        concentration=(
-            component_weight_concentration
-        ),
-        min_component_weight=(
-            min_component_weight
-        ),
+        concentration=(component_weight_concentration),
+        min_component_weight=(min_component_weight),
         rng=rng,
     )
 
@@ -668,9 +472,7 @@ def sample_prototype_mixture(
         chosen,
         weights,
     ):
-        prototype = library.get(
-            name
-        )
+        prototype = library.get(name)
 
         if return_metadata:
             (
@@ -685,105 +487,48 @@ def sample_prototype_mixture(
 
             weighted_peaks = []
 
-            for peak in variant_meta[
-                "realized_peaks"
-            ]:
-                weighted_peak = dict(
-                    peak
+            for peak in variant_meta["realized_peaks"]:
+                weighted_peak = dict(peak)
+
+                weighted_peak["mixture_weight"] = float(weight)
+
+                weighted_peak["amplitude_before_mixture_weight"] = float(
+                    peak["amplitude"]
                 )
 
-                weighted_peak[
-                    "mixture_weight"
-                ] = float(
-                    weight
+                weighted_peak["lorentzian_numerator_before_mixture_weight"] = float(
+                    peak["lorentzian_numerator"]
                 )
 
-                weighted_peak[
-                    "amplitude_before_mixture_weight"
-                ] = float(
-                    peak[
-                        "amplitude"
-                    ]
+                weighted_peak["amplitude"] = float(weight) * float(peak["amplitude"])
+
+                weighted_peak["lorentzian_numerator"] = float(weight) * float(
+                    peak["lorentzian_numerator"]
                 )
 
-                weighted_peak[
-                    "lorentzian_numerator_before_mixture_weight"
-                ] = float(
-                    peak[
-                        "lorentzian_numerator"
-                    ]
-                )
-
-                weighted_peak[
-                    "amplitude"
-                ] = (
-                    float(
-                        weight
-                    )
-                    * float(
-                        peak[
-                            "amplitude"
-                        ]
-                    )
-                )
-
-                weighted_peak[
-                    "lorentzian_numerator"
-                ] = (
-                    float(
-                        weight
-                    )
-                    * float(
-                        peak[
-                            "lorentzian_numerator"
-                        ]
-                    )
-                )
-
-                weighted_peaks.append(
-                    weighted_peak
-                )
+                weighted_peaks.append(weighted_peak)
 
             component_metadata.append(
                 {
-                    "prototype_name": (
-                        name
-                    ),
-                    "mixture_weight": float(
-                        weight
-                    ),
+                    "prototype_name": (name),
+                    "mixture_weight": float(weight),
                     "prototype_scale": 1.0,
-                    "num_realized_peaks": int(
-                        variant_meta[
-                            "num_realized_peaks"
-                        ]
-                    ),
-                    "realized_peaks": (
-                        weighted_peaks
-                    ),
+                    "num_realized_peaks": int(variant_meta["num_realized_peaks"]),
+                    "realized_peaks": (weighted_peaks),
                 }
             )
 
-            all_realized_peaks.extend(
-                weighted_peaks
-            )
+            all_realized_peaks.extend(weighted_peaks)
 
         else:
-            chi_variant = (
-                sample_prototype_variant(
-                    prototype=prototype,
-                    axis=axis,
-                    rng=rng,
-                    return_metadata=False,
-                )
+            chi_variant = sample_prototype_variant(
+                prototype=prototype,
+                axis=axis,
+                rng=rng,
+                return_metadata=False,
             )
 
-        chi += (
-            float(
-                weight
-            )
-            * chi_variant
-        )
+        chi += float(weight) * chi_variant
 
     if return_metadata:
         (
@@ -792,9 +537,7 @@ def sample_prototype_mixture(
         ) = sample_minor_background_peaks(
             axis=axis,
             rng=rng,
-            max_peaks=(
-                minor_background_max_peaks
-            ),
+            max_peaks=(minor_background_max_peaks),
             amplitude_low=0.01,
             amplitude_high=0.05,
             return_metadata=True,
@@ -802,129 +545,34 @@ def sample_prototype_mixture(
 
         chi += chi_minor
 
-        all_realized_peaks.extend(
-            minor_meta[
-                "realized_peaks"
-            ]
-        )
+        all_realized_peaks.extend(minor_meta["realized_peaks"])
 
         metadata = {
-            "selected_components": (
-                chosen
-            ),
-
-            "mixture_weights": [
-                float(
-                    weight
-                )
-                for weight in weights
-            ],
-
-            "min_components": int(
-                min_components
-            ),
-
-            "max_components": int(
-                max_components
-            ),
-
+            "selected_components": (chosen),
+            "mixture_weights": [float(weight) for weight in weights],
+            "min_components": int(min_components),
+            "max_components": int(max_components),
             "allowed_components": (
-                None
-                if allowed_prototypes is None
-                else list(
-                    allowed_prototypes
-                )
+                None if allowed_prototypes is None else list(allowed_prototypes)
             ),
-
-            "required_components": (
-                list(
-                    required
-                )
-            ),
-
-            "n_components": int(
-                n_components
-            ),
-
-            "component_metadata": (
-                component_metadata
-            ),
-
-            "minor_background_metadata": (
-                minor_meta
-            ),
-
-            "minor_background_max_peaks": int(
-                minor_background_max_peaks
-            ),
-
-            "component_weight_concentration": float(
-                component_weight_concentration
-            ),
-
-            "min_component_weight": float(
-                min_component_weight
-            ),
-
-            "num_peaks": int(
-                len(
-                    all_realized_peaks
-                )
-            ),
-
-            "peak_table": (
-                all_realized_peaks
-            ),
-
-            "peak_centers": [
-                float(
-                    peak[
-                        "center"
-                    ]
-                )
-                for peak
-                in all_realized_peaks
-            ],
-
-            "peak_widths": [
-                float(
-                    peak[
-                        "width"
-                    ]
-                )
-                for peak
-                in all_realized_peaks
-            ],
-
+            "required_components": (list(required)),
+            "n_components": int(n_components),
+            "component_metadata": (component_metadata),
+            "minor_background_metadata": (minor_meta),
+            "minor_background_max_peaks": int(minor_background_max_peaks),
+            "component_weight_concentration": float(component_weight_concentration),
+            "min_component_weight": float(min_component_weight),
+            "num_peaks": int(len(all_realized_peaks)),
+            "peak_table": (all_realized_peaks),
+            "peak_centers": [float(peak["center"]) for peak in all_realized_peaks],
+            "peak_widths": [float(peak["width"]) for peak in all_realized_peaks],
             "peak_amplitudes": [
-                float(
-                    peak[
-                        "amplitude"
-                    ]
-                )
-                for peak
-                in all_realized_peaks
+                float(peak["amplitude"]) for peak in all_realized_peaks
             ],
-
-            "peak_sources": [
-                str(
-                    peak[
-                        "source"
-                    ]
-                )
-                for peak
-                in all_realized_peaks
-            ],
-
+            "peak_sources": [str(peak["source"]) for peak in all_realized_peaks],
             "lineshape": "lorentzian",
-
-            "width_semantics": (
-                "lorentzian_hwhm_cm1"
-            ),
-
-            "amplitude_semantics": (
-                "isolated_imaginary_peak_height"
-            ),
+            "width_semantics": ("lorentzian_hwhm_cm1"),
+            "amplitude_semantics": ("isolated_imaginary_peak_height"),
         }
 
         return (
@@ -935,9 +583,7 @@ def sample_prototype_mixture(
     chi += sample_minor_background_peaks(
         axis=axis,
         rng=rng,
-        max_peaks=(
-            minor_background_max_peaks
-        ),
+        max_peaks=(minor_background_max_peaks),
         amplitude_low=0.01,
         amplitude_high=0.05,
         return_metadata=False,

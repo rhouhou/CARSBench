@@ -20,14 +20,9 @@ from CARSBench.ml import (
     train_with_early_stopping,
 )
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
-GENERATOR = (
-    ROOT
-    / "scripts"
-    / "01_generate_full_dataset.py"
-)
+GENERATOR = ROOT / "scripts" / "01_generate_full_dataset.py"
 
 OOD_DOMAINS = [
     "I_biochemical_target",
@@ -37,29 +32,19 @@ OOD_DOMAINS = [
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description=(
-            "Run the CARSBench chemistry-track baseline smoke experiment."
-        )
+        description=("Run the CARSBench chemistry-track baseline smoke experiment.")
     )
 
     parser.add_argument(
         "--data-root",
         type=Path,
-        default=(
-            ROOT
-            / "data"
-            / "carsbench_chemistry_smoke"
-        ),
+        default=(ROOT / "data" / "carsbench_chemistry_smoke"),
     )
 
     parser.add_argument(
         "--output-root",
         type=Path,
-        default=(
-            ROOT
-            / "results"
-            / "chemistry_smoke"
-        ),
+        default=(ROOT / "results" / "chemistry_smoke"),
     )
 
     parser.add_argument(
@@ -129,24 +114,17 @@ def run_generator(
     command = [
         sys.executable,
         str(GENERATOR),
-
         "--output-root",
         str(output_root),
-
         "--samples-per-domain",
         str(samples),
-
         "--start-index",
         str(start_index),
-
         "--chunk-size",
         str(chunk_size),
-
         "--seed",
         str(dataset_seed),
-
         "--overwrite",
-
         "--domains",
         *domains,
     ]
@@ -165,20 +143,12 @@ def run_generator(
 def generate_smoke_dataset(
     args: argparse.Namespace,
 ) -> None:
-    chemistry_root = (
-        args.data_root
-        / "chemistry"
-    )
+    chemistry_root = args.data_root / "chemistry"
 
     # H source training
     run_generator(
-        output_root=(
-            chemistry_root
-            / "train"
-        ),
-        domains=[
-            "H_biochemical_source"
-        ],
+        output_root=(chemistry_root / "train"),
+        domains=["H_biochemical_source"],
         samples=args.train_samples,
         start_index=0,
         chunk_size=args.chunk_size,
@@ -187,13 +157,8 @@ def generate_smoke_dataset(
 
     # H validation
     run_generator(
-        output_root=(
-            chemistry_root
-            / "validation"
-        ),
-        domains=[
-            "H_biochemical_source"
-        ],
+        output_root=(chemistry_root / "validation"),
+        domains=["H_biochemical_source"],
         samples=args.validation_samples,
         start_index=100000,
         chunk_size=args.chunk_size,
@@ -202,13 +167,8 @@ def generate_smoke_dataset(
 
     # H ID test
     run_generator(
-        output_root=(
-            chemistry_root
-            / "id_test"
-        ),
-        domains=[
-            "H_biochemical_source"
-        ],
+        output_root=(chemistry_root / "id_test"),
+        domains=["H_biochemical_source"],
         samples=args.test_samples,
         start_index=110000,
         chunk_size=args.chunk_size,
@@ -217,10 +177,7 @@ def generate_smoke_dataset(
 
     # I chemistry OOD + K joint OOD
     run_generator(
-        output_root=(
-            chemistry_root
-            / "ood"
-        ),
+        output_root=(chemistry_root / "ood"),
         domains=OOD_DOMAINS,
         samples=args.test_samples,
         start_index=0,
@@ -233,15 +190,7 @@ def metric_mean(
     evaluation: dict,
     metric: str,
 ) -> float:
-    return float(
-        evaluation[
-            "metrics"
-        ][
-            metric
-        ][
-            "mean"
-        ]
-    )
+    return float(evaluation["metrics"][metric]["mean"])
 
 
 def print_evaluation(
@@ -278,48 +227,31 @@ def main() -> None:
         ),
     ]:
         if value <= 0:
-            raise ValueError(
-                f"{name} must be positive."
-            )
+            raise ValueError(f"{name} must be positive.")
 
     if not args.skip_generation:
-        generate_smoke_dataset(
-            args
-        )
+        generate_smoke_dataset(args)
 
-    chemistry_root = (
-        args.data_root
-        / "chemistry"
-    )
+    chemistry_root = args.data_root / "chemistry"
 
     # =========================================================
     # Source H datasets
     # =========================================================
-    train_dataset = ChunkedNPZDataset(
-        chemistry_root
-        / "train"
-        / "H_biochemical_source"
-    )
+    train_dataset = ChunkedNPZDataset(chemistry_root / "train" / "H_biochemical_source")
 
     validation_dataset = ChunkedNPZDataset(
-        chemistry_root
-        / "validation"
-        / "H_biochemical_source"
+        chemistry_root / "validation" / "H_biochemical_source"
     )
 
     id_test_dataset = ChunkedNPZDataset(
-        chemistry_root
-        / "id_test"
-        / "H_biochemical_source"
+        chemistry_root / "id_test" / "H_biochemical_source"
     )
 
     # =========================================================
     # Fit normalization using H TRAIN ONLY
     # =========================================================
     print()
-    print(
-        "Fitting H source-training normalization..."
-    )
+    print("Fitting H source-training normalization...")
 
     normalization = fit_normalization(
         train_dataset,
@@ -336,18 +268,12 @@ def main() -> None:
     # =========================================================
     # Device and model
     # =========================================================
-    device = select_device(
-        args.device
-    )
+    device = select_device(args.device)
 
     print()
-    print(
-        f"Device: {device}"
-    )
+    print(f"Device: {device}")
 
-    seed_everything(
-        args.model_seed
-    )
+    seed_everything(args.model_seed)
 
     model = CARSBaselineCNN(
         in_channels=2,
@@ -367,12 +293,8 @@ def main() -> None:
         early_stopping_min_delta=1.0e-5,
     )
 
-    run_root = (
-        args.output_root
-        / (
-            f"H_train{args.train_samples}"
-            f"_seed{args.model_seed}"
-        )
+    run_root = args.output_root / (
+        f"H_train{args.train_samples}" f"_seed{args.model_seed}"
     )
 
     run_root.mkdir(
@@ -385,36 +307,22 @@ def main() -> None:
     # Validation only on H.
     # =========================================================
     print()
-    print(
-        "Training chemistry baseline..."
-    )
+    print("Training chemistry baseline...")
 
     training_result = train_with_early_stopping(
         model,
         train_dataset,
         validation_dataset,
         normalization,
-
         model_seed=args.model_seed,
-
-        num_train_samples=(
-            args.train_samples
-        ),
-
+        num_train_samples=(args.train_samples),
         config=training_config,
-
         device=device,
-
-        checkpoint_path=(
-            run_root
-            / "best_checkpoint.pt"
-        ),
+        checkpoint_path=(run_root / "best_checkpoint.pt"),
     )
 
     print()
-    print(
-        "Training result:"
-    )
+    print("Training result:")
 
     print(
         json.dumps(
@@ -424,37 +332,18 @@ def main() -> None:
     )
 
     if training_result.best_epoch < 0:
-        raise RuntimeError(
-            "No valid best epoch was recorded."
-        )
+        raise RuntimeError("No valid best epoch was recorded.")
 
-    if not np.isfinite(
-        training_result.best_validation_mse
-    ):
-        raise RuntimeError(
-            "Best validation MSE is non-finite."
-        )
+    if not np.isfinite(training_result.best_validation_mse):
+        raise RuntimeError("Best validation MSE is non-finite.")
 
     save_training_artifacts(
         run_root,
-
         model=model,
-
-        normalization_stats=(
-            normalization
-        ),
-
-        training_config=(
-            training_config
-        ),
-
-        training_result=(
-            training_result
-        ),
-
-        model_seed=(
-            args.model_seed
-        ),
+        normalization_stats=(normalization),
+        training_config=(training_config),
+        training_result=(training_result),
+        model_seed=(args.model_seed),
     )
 
     # =========================================================
@@ -462,9 +351,7 @@ def main() -> None:
     # =========================================================
     evaluations: dict[str, dict] = {}
 
-    evaluations[
-        "H_biochemical_source_id_test"
-    ] = evaluate_model(
+    evaluations["H_biochemical_source_id_test"] = evaluate_model(
         model,
         id_test_dataset,
         normalization,
@@ -479,15 +366,9 @@ def main() -> None:
     # No I or K statistics are fitted.
     # =========================================================
     for domain_name in OOD_DOMAINS:
-        dataset = ChunkedNPZDataset(
-            chemistry_root
-            / "ood"
-            / domain_name
-        )
+        dataset = ChunkedNPZDataset(chemistry_root / "ood" / domain_name)
 
-        evaluations[
-            domain_name
-        ] = evaluate_model(
+        evaluations[domain_name] = evaluate_model(
             model,
             dataset,
             normalization,
@@ -495,10 +376,7 @@ def main() -> None:
             batch_size=64,
         )
 
-    evaluation_path = (
-        run_root
-        / "evaluation.json"
-    )
+    evaluation_path = run_root / "evaluation.json"
 
     with evaluation_path.open(
         "w",
@@ -511,52 +389,34 @@ def main() -> None:
             sort_keys=True,
         )
 
-        handle.write(
-            "\n"
-        )
+        handle.write("\n")
 
     print()
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
-    print(
-        "CHEMISTRY SMOKE EVALUATION"
-    )
+    print("CHEMISTRY SMOKE EVALUATION")
 
-    print(
-        "=" * 80
-    )
+    print("=" * 80)
 
     print_evaluation(
         "H source ID",
-        evaluations[
-            "H_biochemical_source_id_test"
-        ],
+        evaluations["H_biochemical_source_id_test"],
     )
 
     print_evaluation(
         "I held-out glycogen",
-        evaluations[
-            "I_biochemical_target"
-        ],
+        evaluations["I_biochemical_target"],
     )
 
     print_evaluation(
         "K joint OOD",
-        evaluations[
-            "K_joint_ood"
-        ],
+        evaluations["K_joint_ood"],
     )
 
     print()
-    print(
-        f"Artifacts written to: {run_root}"
-    )
+    print(f"Artifacts written to: {run_root}")
 
-    print(
-        f"Evaluation written to: {evaluation_path}"
-    )
+    print(f"Evaluation written to: {evaluation_path}")
 
 
 if __name__ == "__main__":

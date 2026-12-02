@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import argparse
@@ -11,7 +10,6 @@ from pathlib import Path
 
 import numpy as np
 
-
 FINGERPRINT_MIN_CM1 = 400.0
 FINGERPRINT_MAX_CM1 = 1800.0
 
@@ -20,9 +18,7 @@ def load_external_generator(repo: Path):
     generator_path = repo / "synthetic-data-generator.py"
 
     if not generator_path.exists():
-        raise FileNotFoundError(
-            f"CRIMSON generator not found: {generator_path}"
-        )
+        raise FileNotFoundError(f"CRIMSON generator not found: {generator_path}")
 
     spec = importlib.util.spec_from_file_location(
         "crimson_external_generator",
@@ -30,9 +26,7 @@ def load_external_generator(repo: Path):
     )
 
     if spec is None or spec.loader is None:
-        raise RuntimeError(
-            f"Could not import external generator: {generator_path}"
-        )
+        raise RuntimeError(f"Could not import external generator: {generator_path}")
 
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -74,9 +68,7 @@ def generate_valid_samples(
     params = generator.key_parameters(case_a, case_b)
 
     if params is None:
-        raise ValueError(
-            f"Undefined CRIMSON parameter case: {case_a}{case_b}"
-        )
+        raise ValueError(f"Undefined CRIMSON parameter case: {case_a}{case_b}")
 
     (
         min_features,
@@ -85,10 +77,7 @@ def generate_valid_samples(
         max_width,
     ) = params
 
-    step = (
-        generator.MAX_WAVENUMBER
-        - generator.MIN_WAVENUMBER
-    ) / n_points
+    step = (generator.MAX_WAVENUMBER - generator.MIN_WAVENUMBER) / n_points
 
     wavenumber_axis = np.arange(
         generator.MIN_WAVENUMBER,
@@ -98,8 +87,7 @@ def generate_valid_samples(
 
     if len(wavenumber_axis) != n_points:
         raise RuntimeError(
-            "Unexpected CRIMSON axis length: "
-            f"{len(wavenumber_axis)} != {n_points}"
+            "Unexpected CRIMSON axis length: " f"{len(wavenumber_axis)} != {n_points}"
         )
 
     nu = np.linspace(0.0, 1.0, n_points)
@@ -138,9 +126,7 @@ def generate_valid_samples(
             continue
 
         if not (
-            np.all(np.isfinite(c))
-            and np.all(np.isfinite(r))
-            and np.all(np.isfinite(s))
+            np.all(np.isfinite(c)) and np.all(np.isfinite(r)) and np.all(np.isfinite(s))
         ):
             rejected += 1
             continue
@@ -153,9 +139,8 @@ def generate_valid_samples(
     raman = np.stack(raman, axis=0)
     stokes_profiles = np.stack(stokes_profiles, axis=0)
 
-    fingerprint_mask = (
-        (wavenumber_axis >= FINGERPRINT_MIN_CM1)
-        & (wavenumber_axis <= FINGERPRINT_MAX_CM1)
+    fingerprint_mask = (wavenumber_axis >= FINGERPRINT_MIN_CM1) & (
+        wavenumber_axis <= FINGERPRINT_MAX_CM1
     )
 
     metadata = {
@@ -215,9 +200,7 @@ def main():
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path(
-            "results/cross_simulator/crimson"
-        ),
+        default=Path("results/cross_simulator/crimson"),
     )
 
     parser.add_argument(
@@ -323,18 +306,13 @@ def main():
 
     print()
     print("Full axis:")
-    print(
-        f"  {axis[0]:.4f} – {axis[-1]:.4f} cm^-1"
-    )
+    print(f"  {axis[0]:.4f} – {axis[-1]:.4f} cm^-1")
     print("  points:", len(axis))
     print("  spacing:", axis[1] - axis[0])
 
     print()
     print("Matched fingerprint region:")
-    print(
-        f"  {axis[fp][0]:.4f} – "
-        f"{axis[fp][-1]:.4f} cm^-1"
-    )
+    print(f"  {axis[fp][0]:.4f} – " f"{axis[fp][-1]:.4f} cm^-1")
     print("  points:", int(fp.sum()))
 
     print()

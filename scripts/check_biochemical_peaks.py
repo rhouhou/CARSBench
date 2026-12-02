@@ -2,7 +2,6 @@ import numpy as np
 
 from CARSBench.api import generate_dataset
 
-
 for domain_name in [
     "H_biochemical_source",
     "I_biochemical_target",
@@ -16,14 +15,10 @@ for domain_name in [
     counts = []
 
     for sample in batch.samples:
-        info = sample.metadata.parameters[
-            "resonant_info"
-        ]
+        info = sample.metadata.parameters["resonant_info"]
 
         if "num_peaks" in info:
-            counts.append(
-                info["num_peaks"]
-            )
+            counts.append(info["num_peaks"])
 
     counts = np.asarray(
         counts,

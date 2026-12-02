@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import ast
@@ -9,7 +8,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import least_squares
 
@@ -17,23 +15,15 @@ from CARSBench.physics.raman_library_v2 import (
     build_experimental_subtype_library_v2,
 )
 
-
 ROOT = Path("/content/CARSBench")
 
-DB_ROOT = Path(
-    "/content/raman_reference/extracted/ramanbiolib/db"
-)
+DB_ROOT = Path("/content/raman_reference/extracted/ramanbiolib/db")
 
 METADATA_PATH = DB_ROOT / "metadata_db.csv"
 SPECTRA_PATH = DB_ROOT / "raman_spectra_db.csv"
 PEAKS_PATH = DB_ROOT / "raman_peaks_db.csv"
 
-OUTPUT_ROOT = (
-    ROOT
-    / "results"
-    / "simulator_validation"
-    / "raman_linewidth_fit_v2"
-)
+OUTPUT_ROOT = ROOT / "results" / "simulator_validation" / "raman_linewidth_fit_v2"
 
 OUTPUT_ROOT.mkdir(
     parents=True,
@@ -89,6 +79,7 @@ MAX_NFEV = 4000
 # Parsing
 # ============================================================
 
+
 def parse_numeric_array(value) -> np.ndarray:
 
     if isinstance(value, np.ndarray):
@@ -102,10 +93,7 @@ def parse_numeric_array(value) -> np.ndarray:
 
     text = str(value).strip()
 
-    if (
-        text == ""
-        or text.lower() == "nan"
-    ):
+    if text == "" or text.lower() == "nan":
         return np.asarray(
             [],
             dtype=np.float64,
@@ -160,18 +148,12 @@ def parse_resolution_cm1(value) -> float:
     )
 
     if match is None:
-        raise RuntimeError(
-            f"Could not parse resolution: {value!r}"
-        )
+        raise RuntimeError(f"Could not parse resolution: {value!r}")
 
-    resolution = float(
-        match.group()
-    )
+    resolution = float(match.group())
 
     if resolution <= 0:
-        raise RuntimeError(
-            f"Invalid resolution: {value!r}"
-        )
+        raise RuntimeError(f"Invalid resolution: {value!r}")
 
     return resolution
 
@@ -179,6 +161,7 @@ def parse_resolution_cm1(value) -> float:
 # ============================================================
 # Reference spectrum
 # ============================================================
+
 
 def prepare_reference_spectrum(
     axis: np.ndarray,
@@ -195,10 +178,7 @@ def prepare_reference_spectrum(
         dtype=np.float64,
     )
 
-    valid = (
-        np.isfinite(axis)
-        & np.isfinite(intensity)
-    )
+    valid = np.isfinite(axis) & np.isfinite(intensity)
 
     axis = axis[valid]
     intensity = intensity[valid]
@@ -213,22 +193,15 @@ def prepare_reference_spectrum(
         return_index=True,
     )
 
-    intensity = intensity[
-        unique_indices
-    ]
+    intensity = intensity[unique_indices]
 
-    inside = (
-        (axis >= NU_MIN)
-        & (axis <= NU_MAX)
-    )
+    inside = (axis >= NU_MIN) & (axis <= NU_MAX)
 
     axis = axis[inside]
     intensity = intensity[inside]
 
     if len(axis) < 10:
-        raise RuntimeError(
-            "Insufficient reference spectral coverage."
-        )
+        raise RuntimeError("Insufficient reference spectral coverage.")
 
     spectrum = np.interp(
         AXIS,
@@ -236,20 +209,12 @@ def prepare_reference_spectrum(
         intensity,
     )
 
-    spectrum -= np.min(
-        spectrum
-    )
+    spectrum -= np.min(spectrum)
 
-    maximum = float(
-        np.max(
-            spectrum
-        )
-    )
+    maximum = float(np.max(spectrum))
 
     if maximum <= 0:
-        raise RuntimeError(
-            "Reference spectrum has zero dynamic range."
-        )
+        raise RuntimeError("Reference spectrum has zero dynamic range.")
 
     return spectrum / maximum
 
@@ -257,6 +222,7 @@ def prepare_reference_spectrum(
 # ============================================================
 # Lorentzian model
 # ============================================================
+
 
 def lorentzian_peak(
     axis: np.ndarray,
@@ -276,23 +242,11 @@ def lorentzian_peak(
     numerator is peak_height * gamma.
     """
 
-    delta = (
-        axis
-        - float(center)
-    )
+    delta = axis - float(center)
 
-    gamma = float(
-        hwhm
-    )
+    gamma = float(hwhm)
 
-    return (
-        float(peak_height)
-        * gamma**2
-        / (
-            delta**2
-            + gamma**2
-        )
-    )
+    return float(peak_height) * gamma**2 / (delta**2 + gamma**2)
 
 
 def build_intrinsic_spectrum(
@@ -327,15 +281,9 @@ def apply_instrument_resolution(
     resolution_fwhm_cm1: float,
 ) -> np.ndarray:
 
-    sigma_cm1 = (
-        float(resolution_fwhm_cm1)
-        / 2.3548200450309493
-    )
+    sigma_cm1 = float(resolution_fwhm_cm1) / 2.3548200450309493
 
-    sigma_px = (
-        sigma_cm1
-        / GRID_STEP
-    )
+    sigma_px = sigma_cm1 / GRID_STEP
 
     if sigma_px <= 0:
         return spectrum.copy()
@@ -352,20 +300,16 @@ def apply_instrument_resolution(
 # Metrics
 # ============================================================
 
+
 def pearson(
     a: np.ndarray,
     b: np.ndarray,
 ) -> float:
 
-    if (
-        np.std(a) <= 1e-15
-        or np.std(b) <= 1e-15
-    ):
+    if np.std(a) <= 1e-15 or np.std(b) <= 1e-15:
         return np.nan
 
-    return float(
-        np.corrcoef(a, b)[0, 1]
-    )
+    return float(np.corrcoef(a, b)[0, 1])
 
 
 def rmse(
@@ -373,13 +317,7 @@ def rmse(
     b: np.ndarray,
 ) -> float:
 
-    return float(
-        np.sqrt(
-            np.mean(
-                (a - b) ** 2
-            )
-        )
-    )
+    return float(np.sqrt(np.mean((a - b) ** 2)))
 
 
 def spectral_angle(
@@ -387,18 +325,12 @@ def spectral_angle(
     b: np.ndarray,
 ) -> float:
 
-    denominator = (
-        np.linalg.norm(a)
-        * np.linalg.norm(b)
-    )
+    denominator = np.linalg.norm(a) * np.linalg.norm(b)
 
     if denominator <= 0:
         return np.nan
 
-    cosine = float(
-        np.dot(a, b)
-        / denominator
-    )
+    cosine = float(np.dot(a, b) / denominator)
 
     cosine = float(
         np.clip(
@@ -408,28 +340,18 @@ def spectral_angle(
         )
     )
 
-    return float(
-        np.arccos(
-            cosine
-        )
-    )
+    return float(np.arccos(cosine))
 
 
 # ============================================================
 # Database
 # ============================================================
 
-metadata_df = pd.read_csv(
-    METADATA_PATH
-)
+metadata_df = pd.read_csv(METADATA_PATH)
 
-spectra_df = pd.read_csv(
-    SPECTRA_PATH
-)
+spectra_df = pd.read_csv(SPECTRA_PATH)
 
-peaks_df = pd.read_csv(
-    PEAKS_PATH
-)
+peaks_df = pd.read_csv(PEAKS_PATH)
 
 
 def get_row(
@@ -437,17 +359,11 @@ def get_row(
     reference_id: int,
 ):
 
-    subset = dataframe[
-        dataframe[
-            "id"
-        ].astype(int)
-        == int(reference_id)
-    ]
+    subset = dataframe[dataframe["id"].astype(int) == int(reference_id)]
 
     if len(subset) != 1:
         raise RuntimeError(
-            f"Reference ID {reference_id}: "
-            f"expected 1 row, found {len(subset)}."
+            f"Reference ID {reference_id}: " f"expected 1 row, found {len(subset)}."
         )
 
     return subset.iloc[0]
@@ -456,6 +372,7 @@ def get_row(
 # ============================================================
 # External amplitude anchors
 # ============================================================
+
 
 def reference_amplitudes_for_anchors(
     anchor_centers: np.ndarray,
@@ -467,108 +384,51 @@ def reference_amplitudes_for_anchors(
         reference_id,
     )
 
-    reference_positions = (
-        parse_numeric_array(
-            row["peaks"]
-        )
-    )
+    reference_positions = parse_numeric_array(row["peaks"])
 
-    reference_intensities = (
-        parse_numeric_array(
-            row["intensity"]
-        )
-    )
+    reference_intensities = parse_numeric_array(row["intensity"])
 
-    if len(reference_positions) != len(
-        reference_intensities
-    ):
+    if len(reference_positions) != len(reference_intensities):
         raise RuntimeError(
-            f"Reference {reference_id}: "
-            "peak/intensity length mismatch."
+            f"Reference {reference_id}: " "peak/intensity length mismatch."
         )
 
     valid = (
-        np.isfinite(
-            reference_positions
-        )
-        & np.isfinite(
-            reference_intensities
-        )
-        & (
-            reference_positions
-            >= NU_MIN
-        )
-        & (
-            reference_positions
-            <= NU_MAX
-        )
-        & (
-            reference_intensities
-            >= 0
-        )
+        np.isfinite(reference_positions)
+        & np.isfinite(reference_intensities)
+        & (reference_positions >= NU_MIN)
+        & (reference_positions <= NU_MAX)
+        & (reference_intensities >= 0)
     )
 
-    reference_positions = (
-        reference_positions[
-            valid
-        ]
-    )
+    reference_positions = reference_positions[valid]
 
-    reference_intensities = (
-        reference_intensities[
-            valid
-        ]
-    )
+    reference_intensities = reference_intensities[valid]
 
     if len(reference_intensities) > 0:
 
-        maximum = float(
-            np.max(
-                reference_intensities
-            )
-        )
+        maximum = float(np.max(reference_intensities))
 
         if maximum > 0:
-            reference_intensities = (
-                reference_intensities
-                / maximum
-            )
+            reference_intensities = reference_intensities / maximum
 
     amplitudes = []
 
     for center in anchor_centers:
 
-        if len(
-            reference_positions
-        ) == 0:
+        if len(reference_positions) == 0:
 
-            amplitudes.append(
-                0.05
-            )
+            amplitudes.append(0.05)
 
             continue
 
-        distances = np.abs(
-            reference_positions
-            - center
-        )
+        distances = np.abs(reference_positions - center)
 
-        index = int(
-            np.argmin(
-                distances
-            )
-        )
+        index = int(np.argmin(distances))
 
-        if (
-            distances[index]
-            <= REFERENCE_PEAK_TOLERANCE_CM1
-        ):
+        if distances[index] <= REFERENCE_PEAK_TOLERANCE_CM1:
 
-            value = float(
-                reference_intensities[
-                    index
-                ]
-            )
+            value = float(reference_intensities[index])
 
         else:
 
@@ -593,35 +453,25 @@ def reference_amplitudes_for_anchors(
 # Fit one molecular subtype
 # ============================================================
 
+
 def fit_subtype(
     subtype_name: str,
     spec,
 ):
 
     centers = np.asarray(
-        [
-            peak.center_cm1
-            for peak in spec.peaks
-        ],
+        [peak.center_cm1 for peak in spec.peaks],
         dtype=np.float64,
     )
 
-    n_peaks = len(
-        centers
-    )
+    n_peaks = len(centers)
 
-    reference_ids = list(
-        spec.reference_ids
-    )
+    reference_ids = list(spec.reference_ids)
 
-    n_references = len(
-        reference_ids
-    )
+    n_references = len(reference_ids)
 
     if n_references < 1:
-        raise RuntimeError(
-            f"{subtype_name}: no reference spectra."
-        )
+        raise RuntimeError(f"{subtype_name}: no reference spectra.")
 
     observations = []
 
@@ -643,81 +493,38 @@ def fit_subtype(
             reference_id,
         )
 
-        axis = parse_numeric_array(
-            spectrum_row[
-                "wavenumbers"
-            ]
+        axis = parse_numeric_array(spectrum_row["wavenumbers"])
+
+        intensity = parse_numeric_array(spectrum_row["intensity"])
+
+        reference = prepare_reference_spectrum(
+            axis,
+            intensity,
         )
 
-        intensity = parse_numeric_array(
-            spectrum_row[
-                "intensity"
-            ]
+        resolution = parse_resolution_cm1(metadata_row["orig_spectral_resolution"])
+
+        amp_anchor = reference_amplitudes_for_anchors(
+            centers,
+            reference_id,
         )
 
-        reference = (
-            prepare_reference_spectrum(
-                axis,
-                intensity,
-            )
-        )
+        observations.append(reference)
 
-        resolution = (
-            parse_resolution_cm1(
-                metadata_row[
-                    "orig_spectral_resolution"
-                ]
-            )
-        )
+        resolutions.append(resolution)
 
-        amp_anchor = (
-            reference_amplitudes_for_anchors(
-                centers,
-                reference_id,
-            )
-        )
-
-        observations.append(
-            reference
-        )
-
-        resolutions.append(
-            resolution
-        )
-
-        amplitude_anchors.append(
-            amp_anchor
-        )
+        amplitude_anchors.append(amp_anchor)
 
         metadata_records.append(
             {
-                "reference_id": int(
-                    reference_id
-                ),
-
-                "component": str(
-                    metadata_row[
-                        "component"
-                    ]
-                ),
-
+                "reference_id": int(reference_id),
+                "component": str(metadata_row["component"]),
                 "laser_wavelength_nm": (
                     None
-                    if pd.isna(
-                        metadata_row[
-                            "laser_wavelength"
-                        ]
-                    )
-                    else float(
-                        metadata_row[
-                            "laser_wavelength"
-                        ]
-                    )
+                    if pd.isna(metadata_row["laser_wavelength"])
+                    else float(metadata_row["laser_wavelength"])
                 ),
-
-                "instrument_resolution_fwhm_cm1": float(
-                    resolution
-                ),
+                "instrument_resolution_fwhm_cm1": float(resolution),
             }
         )
 
@@ -759,15 +566,10 @@ def fit_subtype(
 
     x0 = np.concatenate(
         [
-            np.log(
-                initial_gamma
-            ),
-
+            np.log(initial_gamma),
             np.log(
                 np.clip(
-                    amplitude_anchors.reshape(
-                        -1
-                    ),
+                    amplitude_anchors.reshape(-1),
                     MIN_AMPLITUDE,
                     MAX_AMPLITUDE,
                 )
@@ -779,17 +581,11 @@ def fit_subtype(
         [
             np.full(
                 n_peaks,
-                np.log(
-                    MIN_HWHM_CM1
-                ),
+                np.log(MIN_HWHM_CM1),
             ),
-
             np.full(
-                n_references
-                * n_peaks,
-                np.log(
-                    MIN_AMPLITUDE
-                ),
+                n_references * n_peaks,
+                np.log(MIN_AMPLITUDE),
             ),
         ]
     )
@@ -798,17 +594,11 @@ def fit_subtype(
         [
             np.full(
                 n_peaks,
-                np.log(
-                    MAX_HWHM_CM1
-                ),
+                np.log(MAX_HWHM_CM1),
             ),
-
             np.full(
-                n_references
-                * n_peaks,
-                np.log(
-                    MAX_AMPLITUDE
-                ),
+                n_references * n_peaks,
+                np.log(MAX_AMPLITUDE),
             ),
         ]
     )
@@ -823,17 +613,9 @@ def fit_subtype(
 
     def unpack(parameters):
 
-        gamma = np.exp(
-            parameters[
-                :n_peaks
-            ]
-        )
+        gamma = np.exp(parameters[:n_peaks])
 
-        amplitudes = np.exp(
-            parameters[
-                n_peaks:
-            ]
-        ).reshape(
+        amplitudes = np.exp(parameters[n_peaks:]).reshape(
             n_references,
             n_peaks,
         )
@@ -848,56 +630,30 @@ def fit_subtype(
         (
             gamma,
             amplitudes,
-        ) = unpack(
-            parameters
-        )
+        ) = unpack(parameters)
 
         residuals = []
 
-        for reference_index in range(
-            n_references
-        ):
+        for reference_index in range(n_references):
 
-            intrinsic = (
-                build_intrinsic_spectrum(
-                    centers=centers,
-                    hwhm=gamma,
-                    amplitudes=(
-                        amplitudes[
-                            reference_index
-                        ]
-                    ),
-                )
+            intrinsic = build_intrinsic_spectrum(
+                centers=centers,
+                hwhm=gamma,
+                amplitudes=(amplitudes[reference_index]),
             )
 
-            observed_model = (
-                apply_instrument_resolution(
-                    intrinsic,
-                    resolutions[
-                        reference_index
-                    ],
-                )
+            observed_model = apply_instrument_resolution(
+                intrinsic,
+                resolutions[reference_index],
             )
 
-            reference = observations[
-                reference_index
-            ]
+            reference = observations[reference_index]
 
             # Stronger—but not exclusive—weighting around
             # experimentally intense bands.
-            weights = np.sqrt(
-                1.0
-                + PEAK_WEIGHT_FACTOR
-                * reference
-            )
+            weights = np.sqrt(1.0 + PEAK_WEIGHT_FACTOR * reference)
 
-            residuals.append(
-                weights
-                * (
-                    observed_model
-                    - reference
-                )
-            )
+            residuals.append(weights * (observed_model - reference))
 
         # ----------------------------------------------------
         # Weak external regularization of amplitudes.
@@ -907,27 +663,13 @@ def fit_subtype(
         # Lorentzians contribute to one another.
         # ----------------------------------------------------
 
-        amplitude_regularization = (
-            math.sqrt(
-                AMPLITUDE_REGULARIZATION
-            )
-            * (
-                np.log(
-                    amplitudes
-                )
-                - log_amplitude_anchor
-            ).reshape(
-                -1
-            )
-        )
+        amplitude_regularization = math.sqrt(AMPLITUDE_REGULARIZATION) * (
+            np.log(amplitudes) - log_amplitude_anchor
+        ).reshape(-1)
 
-        residuals.append(
-            amplitude_regularization
-        )
+        residuals.append(amplitude_regularization)
 
-        return np.concatenate(
-            residuals
-        )
+        return np.concatenate(residuals)
 
     result = least_squares(
         residual_vector,
@@ -946,58 +688,37 @@ def fit_subtype(
     (
         fitted_gamma,
         fitted_amplitudes,
-    ) = unpack(
-        result.x
-    )
+    ) = unpack(result.x)
 
     reference_results = []
 
     modeled_arrays = {}
 
-    for reference_index, reference_id in enumerate(
-        reference_ids
-    ):
+    for reference_index, reference_id in enumerate(reference_ids):
 
-        intrinsic = (
-            build_intrinsic_spectrum(
-                centers=centers,
-                hwhm=fitted_gamma,
-                amplitudes=(
-                    fitted_amplitudes[
-                        reference_index
-                    ]
-                ),
-            )
+        intrinsic = build_intrinsic_spectrum(
+            centers=centers,
+            hwhm=fitted_gamma,
+            amplitudes=(fitted_amplitudes[reference_index]),
         )
 
-        observed_model = (
-            apply_instrument_resolution(
-                intrinsic,
-                resolutions[
-                    reference_index
-                ],
-            )
+        observed_model = apply_instrument_resolution(
+            intrinsic,
+            resolutions[reference_index],
         )
 
-        reference = observations[
-            reference_index
-        ]
+        reference = observations[reference_index]
 
         metrics = {
-            **metadata_records[
-                reference_index
-            ],
-
+            **metadata_records[reference_index],
             "rmse": rmse(
                 observed_model,
                 reference,
             ),
-
             "pearson": pearson(
                 observed_model,
                 reference,
             ),
-
             "spectral_angle_rad": (
                 spectral_angle(
                     observed_model,
@@ -1006,196 +727,74 @@ def fit_subtype(
             ),
         }
 
-        reference_results.append(
-            metrics
-        )
+        reference_results.append(metrics)
 
-        modeled_arrays[
-            f"{subtype_name}_id{reference_id}_reference"
-        ] = reference.astype(
+        modeled_arrays[f"{subtype_name}_id{reference_id}_reference"] = reference.astype(
             np.float32
         )
 
-        modeled_arrays[
-            f"{subtype_name}_id{reference_id}_model"
-        ] = observed_model.astype(
-            np.float32
+        modeled_arrays[f"{subtype_name}_id{reference_id}_model"] = (
+            observed_model.astype(np.float32)
         )
 
-        modeled_arrays[
-            f"{subtype_name}_id{reference_id}_intrinsic"
-        ] = intrinsic.astype(
+        modeled_arrays[f"{subtype_name}_id{reference_id}_intrinsic"] = intrinsic.astype(
             np.float32
         )
 
     linewidths = []
 
-    for index, peak in enumerate(
-        spec.peaks
-    ):
+    for index, peak in enumerate(spec.peaks):
 
-        gamma = float(
-            fitted_gamma[
-                index
-            ]
-        )
+        gamma = float(fitted_gamma[index])
 
         linewidths.append(
             {
                 "label": peak.label,
-                "center_cm1": float(
-                    peak.center_cm1
-                ),
-
-                "fitted_hwhm_cm1": (
-                    gamma
-                ),
-
-                "fitted_fwhm_cm1": (
-                    2.0
-                    * gamma
-                ),
-
-                "at_lower_bound": bool(
-                    gamma
-                    <= MIN_HWHM_CM1
-                    * 1.01
-                ),
-
-                "at_upper_bound": bool(
-                    gamma
-                    >= MAX_HWHM_CM1
-                    * 0.99
-                ),
-
-                "optimized_amplitudes": [
-                    float(x)
-                    for x
-                    in fitted_amplitudes[
-                        :,
-                        index
-                    ]
-                ],
+                "center_cm1": float(peak.center_cm1),
+                "fitted_hwhm_cm1": (gamma),
+                "fitted_fwhm_cm1": (2.0 * gamma),
+                "at_lower_bound": bool(gamma <= MIN_HWHM_CM1 * 1.01),
+                "at_upper_bound": bool(gamma >= MAX_HWHM_CM1 * 0.99),
+                "optimized_amplitudes": [float(x) for x in fitted_amplitudes[:, index]],
             }
         )
 
-    aggregate_rmse = float(
-        np.mean(
-            [
-                item["rmse"]
-                for item
-                in reference_results
-            ]
-        )
-    )
+    aggregate_rmse = float(np.mean([item["rmse"] for item in reference_results]))
 
-    aggregate_pearson = float(
-        np.mean(
-            [
-                item["pearson"]
-                for item
-                in reference_results
-            ]
-        )
-    )
+    aggregate_pearson = float(np.mean([item["pearson"] for item in reference_results]))
 
     aggregate_angle = float(
-        np.mean(
-            [
-                item[
-                    "spectral_angle_rad"
-                ]
-                for item
-                in reference_results
-            ]
-        )
+        np.mean([item["spectral_angle_rad"] for item in reference_results])
     )
 
     bound_fraction = float(
         np.mean(
-            [
-                (
-                    item[
-                        "at_lower_bound"
-                    ]
-                    or item[
-                        "at_upper_bound"
-                    ]
-                )
-                for item
-                in linewidths
-            ]
+            [(item["at_lower_bound"] or item["at_upper_bound"]) for item in linewidths]
         )
     )
 
     subtype_result = {
         "subtype": subtype_name,
-
-        "biochemical_class": (
-            spec.biochemical_class
-        ),
-
-        "success": bool(
-            result.success
-        ),
-
-        "optimizer_status": int(
-            result.status
-        ),
-
-        "optimizer_message": str(
-            result.message
-        ),
-
-        "nfev": int(
-            result.nfev
-        ),
-
-        "cost": float(
-            result.cost
-        ),
-
-        "n_peaks": int(
-            n_peaks
-        ),
-
-        "n_references": int(
-            n_references
-        ),
-
-        "mean_rmse": (
-            aggregate_rmse
-        ),
-
-        "mean_pearson": (
-            aggregate_pearson
-        ),
-
-        "mean_spectral_angle_rad": (
-            aggregate_angle
-        ),
-
-        "linewidth_bound_fraction": (
-            bound_fraction
-        ),
-
-        "references": (
-            reference_results
-        ),
-
-        "linewidths": (
-            linewidths
-        ),
-
+        "biochemical_class": (spec.biochemical_class),
+        "success": bool(result.success),
+        "optimizer_status": int(result.status),
+        "optimizer_message": str(result.message),
+        "nfev": int(result.nfev),
+        "cost": float(result.cost),
+        "n_peaks": int(n_peaks),
+        "n_references": int(n_references),
+        "mean_rmse": (aggregate_rmse),
+        "mean_pearson": (aggregate_pearson),
+        "mean_spectral_angle_rad": (aggregate_angle),
+        "linewidth_bound_fraction": (bound_fraction),
+        "references": (reference_results),
+        "linewidths": (linewidths),
         "limitations": [
             (
                 "RamanBiolib spectra are digitized and "
                 "preprocessed rather than raw detector data."
             ),
-            (
-                "Reported instrumental resolution is modeled "
-                "as Gaussian broadening."
-            ),
+            ("Reported instrumental resolution is modeled " "as Gaussian broadening."),
             (
                 "Additional smoothing/digitization broadening "
                 "cannot currently be separated from molecular "
@@ -1229,17 +828,11 @@ def fit_subtype(
 # Main
 # ============================================================
 
-library = (
-    build_experimental_subtype_library_v2()
-)
+library = build_experimental_subtype_library_v2()
 
 all_results = {}
 
-all_arrays = {
-    "axis": AXIS.astype(
-        np.float32
-    )
-}
+all_arrays = {"axis": AXIS.astype(np.float32)}
 
 summary_rows = []
 
@@ -1251,9 +844,7 @@ print("CARSBench v2 Raman linewidth fitting")
 print("=" * 80)
 
 
-for subtype_name, spec in (
-    library.items()
-):
+for subtype_name, spec in library.items():
 
     (
         subtype_result,
@@ -1263,88 +854,34 @@ for subtype_name, spec in (
         spec,
     )
 
-    all_results[
-        subtype_name
-    ] = subtype_result
+    all_results[subtype_name] = subtype_result
 
-    all_arrays.update(
-        arrays
-    )
+    all_arrays.update(arrays)
 
     summary_rows.append(
         {
             "subtype": subtype_name,
-
-            "biochemical_class": (
-                spec.biochemical_class
-            ),
-
-            "n_peaks": (
-                subtype_result[
-                    "n_peaks"
-                ]
-            ),
-
-            "n_references": (
-                subtype_result[
-                    "n_references"
-                ]
-            ),
-
-            "success": (
-                subtype_result[
-                    "success"
-                ]
-            ),
-
-            "mean_rmse": (
-                subtype_result[
-                    "mean_rmse"
-                ]
-            ),
-
-            "mean_pearson": (
-                subtype_result[
-                    "mean_pearson"
-                ]
-            ),
-
-            "mean_spectral_angle_rad": (
-                subtype_result[
-                    "mean_spectral_angle_rad"
-                ]
-            ),
-
-            "linewidth_bound_fraction": (
-                subtype_result[
-                    "linewidth_bound_fraction"
-                ]
-            ),
+            "biochemical_class": (spec.biochemical_class),
+            "n_peaks": (subtype_result["n_peaks"]),
+            "n_references": (subtype_result["n_references"]),
+            "success": (subtype_result["success"]),
+            "mean_rmse": (subtype_result["mean_rmse"]),
+            "mean_pearson": (subtype_result["mean_pearson"]),
+            "mean_spectral_angle_rad": (subtype_result["mean_spectral_angle_rad"]),
+            "linewidth_bound_fraction": (subtype_result["linewidth_bound_fraction"]),
         }
     )
 
-    for linewidth in (
-        subtype_result[
-            "linewidths"
-        ]
-    ):
+    for linewidth in subtype_result["linewidths"]:
 
         linewidth_rows.append(
             {
-                "subtype": (
-                    subtype_name
-                ),
-
-                "biochemical_class": (
-                    spec.biochemical_class
-                ),
-
+                "subtype": (subtype_name),
+                "biochemical_class": (spec.biochemical_class),
                 **{
                     key: value
-                    for key, value
-                    in linewidth.items()
-                    if key
-                    != "optimized_amplitudes"
+                    for key, value in linewidth.items()
+                    if key != "optimized_amplitudes"
                 },
             }
         )
@@ -1354,25 +891,13 @@ for subtype_name, spec in (
 # Save
 # ============================================================
 
-JSON_PATH = (
-    OUTPUT_ROOT
-    / "raman_linewidth_fit_v2.json"
-)
+JSON_PATH = OUTPUT_ROOT / "raman_linewidth_fit_v2.json"
 
-SUMMARY_PATH = (
-    OUTPUT_ROOT
-    / "raman_linewidth_fit_summary.csv"
-)
+SUMMARY_PATH = OUTPUT_ROOT / "raman_linewidth_fit_summary.csv"
 
-LINEWIDTH_PATH = (
-    OUTPUT_ROOT
-    / "raman_linewidths_v2.csv"
-)
+LINEWIDTH_PATH = OUTPUT_ROOT / "raman_linewidths_v2.csv"
 
-NPZ_PATH = (
-    OUTPUT_ROOT
-    / "raman_linewidth_fit_spectra.npz"
-)
+NPZ_PATH = OUTPUT_ROOT / "raman_linewidth_fit_spectra.npz"
 
 
 with JSON_PATH.open(
@@ -1382,46 +907,29 @@ with JSON_PATH.open(
 
     json.dump(
         {
-            "protocol": (
-                "CARSBench_v2_"
-                "effective_linewidth_fit_v1"
-            ),
-
+            "protocol": ("CARSBench_v2_" "effective_linewidth_fit_v1"),
             "spectral_window_cm1": [
                 NU_MIN,
                 NU_MAX,
             ],
-
-            "grid_step_cm1": (
-                GRID_STEP
-            ),
-
+            "grid_step_cm1": (GRID_STEP),
             "hwhm_bounds_cm1": [
                 MIN_HWHM_CM1,
                 MAX_HWHM_CM1,
             ],
-
-            "amplitude_regularization": (
-                AMPLITUDE_REGULARIZATION
-            ),
-
+            "amplitude_regularization": (AMPLITUDE_REGULARIZATION),
             "instrument_model": (
                 "reported Gaussian FWHM convolved "
                 "with intrinsic Lorentzian Raman model"
             ),
-
-            "results": (
-                all_results
-            ),
+            "results": (all_results),
         },
         handle,
         indent=2,
     )
 
 
-summary_df = pd.DataFrame(
-    summary_rows
-)
+summary_df = pd.DataFrame(summary_rows)
 
 summary_df.to_csv(
     SUMMARY_PATH,
@@ -1429,9 +937,7 @@ summary_df.to_csv(
 )
 
 
-linewidth_df = pd.DataFrame(
-    linewidth_rows
-)
+linewidth_df = pd.DataFrame(linewidth_rows)
 
 linewidth_df.to_csv(
     LINEWIDTH_PATH,
@@ -1450,11 +956,7 @@ print("=" * 80)
 print("LINEWIDTH FIT SUMMARY")
 print("=" * 80)
 
-print(
-    summary_df.to_string(
-        index=False
-    )
-)
+print(summary_df.to_string(index=False))
 
 print()
 print("Linewidth distribution:")
@@ -1466,7 +968,9 @@ print(
             "fitted_hwhm_cm1",
             "fitted_fwhm_cm1",
         ]
-    ].describe().to_string()
+    ]
+    .describe()
+    .to_string()
 )
 
 print()

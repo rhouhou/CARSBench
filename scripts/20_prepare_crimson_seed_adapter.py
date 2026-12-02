@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import argparse
@@ -8,17 +7,11 @@ from pathlib import Path
 
 import numpy as np
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 SPEC_PATH = ROOT / "specs" / "carsbench_v1.json"
 
-CRIMSON_ROOT = (
-    ROOT
-    / "results"
-    / "cross_simulator"
-    / "crimson"
-)
+CRIMSON_ROOT = ROOT / "results" / "cross_simulator" / "crimson"
 
 
 def sha256_file(path: Path) -> str:
@@ -75,24 +68,16 @@ def interpolate_rows(
     )
 
     if values.ndim != 2:
-        raise ValueError(
-            f"Expected 2-D spectra, got {values.shape}"
-        )
+        raise ValueError(f"Expected 2-D spectra, got {values.shape}")
 
     if values.shape[1] != len(source_axis):
-        raise ValueError(
-            "Spectrum length does not match source axis."
-        )
+        raise ValueError("Spectrum length does not match source axis.")
 
     if target_axis[0] < source_axis[0]:
-        raise ValueError(
-            "Target grid begins outside CRIMSON coverage."
-        )
+        raise ValueError("Target grid begins outside CRIMSON coverage.")
 
     if target_axis[-1] > source_axis[-1]:
-        raise ValueError(
-            "Target grid ends outside CRIMSON coverage."
-        )
+        raise ValueError("Target grid ends outside CRIMSON coverage.")
 
     result = np.empty(
         (
@@ -102,16 +87,12 @@ def interpolate_rows(
         dtype=np.float32,
     )
 
-    for i in range(
-        values.shape[0]
-    ):
+    for i in range(values.shape[0]):
         result[i] = np.interp(
             target_axis,
             source_axis,
             values[i],
-        ).astype(
-            np.float32
-        )
+        ).astype(np.float32)
 
     return result
 
@@ -128,50 +109,28 @@ def main():
 
     args = parser.parse_args()
 
-    seed = int(
-        args.seed
+    seed = int(args.seed)
+
+    input_path = CRIMSON_ROOT / f"crimson_case5b_n5000_seed{seed}.npz"
+
+    input_metadata_path = CRIMSON_ROOT / (
+        f"crimson_case5b_n5000_seed{seed}" "_metadata.json"
     )
 
-    input_path = (
-        CRIMSON_ROOT
-        / f"crimson_case5b_n5000_seed{seed}.npz"
+    output_path = CRIMSON_ROOT / (
+        f"crimson_case5b_n5000_seed{seed}" "_carsbench_fingerprint.npz"
     )
 
-    input_metadata_path = (
-        CRIMSON_ROOT
-        / (
-            f"crimson_case5b_n5000_seed{seed}"
-            "_metadata.json"
-        )
-    )
-
-    output_path = (
-        CRIMSON_ROOT
-        / (
-            f"crimson_case5b_n5000_seed{seed}"
-            "_carsbench_fingerprint.npz"
-        )
-    )
-
-    output_metadata_path = (
-        CRIMSON_ROOT
-        / (
-            f"crimson_case5b_n5000_seed{seed}"
-            "_carsbench_fingerprint_metadata.json"
-        )
+    output_metadata_path = CRIMSON_ROOT / (
+        f"crimson_case5b_n5000_seed{seed}" "_carsbench_fingerprint_metadata.json"
     )
 
     print("=" * 72)
-    print(
-        f"CRIMSON SEED {seed} -> "
-        "CARSBENCH FINGERPRINT"
-    )
+    print(f"CRIMSON SEED {seed} -> " "CARSBENCH FINGERPRINT")
     print("=" * 72)
 
     if not input_path.exists():
-        raise FileNotFoundError(
-            input_path
-        )
+        raise FileNotFoundError(input_path)
 
     # --------------------------------------------------------
     # Frozen CARSBench fingerprint grid
@@ -181,97 +140,48 @@ def main():
         "r",
         encoding="utf-8",
     ) as handle:
-        spec = json.load(
-            handle
-        )
+        spec = json.load(handle)
 
-    canonical = (
-        spec["canonical_axis"]
-    )
+    canonical = spec["canonical_axis"]
 
     canonical_axis = np.linspace(
-        float(
-            canonical[
-                "nu_min_cm1"
-            ]
-        ),
-        float(
-            canonical[
-                "nu_max_cm1"
-            ]
-        ),
-        int(
-            canonical[
-                "num_points"
-            ]
-        ),
+        float(canonical["nu_min_cm1"]),
+        float(canonical["nu_max_cm1"]),
+        int(canonical["num_points"]),
         dtype=np.float64,
     )
 
-    window = (
-        spec[
-            "observation_windows"
-        ][
-            "fingerprint"
-        ]
-    )
+    window = spec["observation_windows"]["fingerprint"]
 
-    lower = float(
-        window[
-            "nu_min_cm1"
-        ]
-    )
+    lower = float(window["nu_min_cm1"])
 
-    upper = float(
-        window[
-            "nu_max_cm1"
-        ]
-    )
+    upper = float(window["nu_max_cm1"])
 
-    fingerprint_mask = (
-        (canonical_axis >= lower)
-        & (canonical_axis <= upper)
-    )
+    fingerprint_mask = (canonical_axis >= lower) & (canonical_axis <= upper)
 
-    fingerprint_axis = (
-        canonical_axis[
-            fingerprint_mask
-        ]
-    )
+    fingerprint_axis = canonical_axis[fingerprint_mask]
 
-    if len(
-        fingerprint_axis
-    ) != 512:
-        raise RuntimeError(
-            "Expected 512 fingerprint points."
-        )
+    if len(fingerprint_axis) != 512:
+        raise RuntimeError("Expected 512 fingerprint points.")
 
     # --------------------------------------------------------
     # Load independently generated CRIMSON set
     # --------------------------------------------------------
 
-    data = np.load(
-        input_path
-    )
+    data = np.load(input_path)
 
     crimson_axis = np.asarray(
-        data[
-            "wavenumber_cm1"
-        ],
+        data["wavenumber_cm1"],
         dtype=np.float64,
     )
 
     bcars = np.asarray(
-        data[
-            "bcars"
-        ],
+        data["bcars"],
         dtype=np.float64,
     )
 
     raman = np.asarray(
-        data[
-            "raman"
-        ],
+        data["raman"],
         dtype=np.float64,
     )
 
@@ -279,35 +189,19 @@ def main():
         5000,
         1000,
     ):
-        raise RuntimeError(
-            f"Unexpected BCARS shape: {bcars.shape}"
-        )
+        raise RuntimeError(f"Unexpected BCARS shape: {bcars.shape}")
 
     if raman.shape != (
         5000,
         1000,
     ):
-        raise RuntimeError(
-            f"Unexpected Raman shape: {raman.shape}"
-        )
+        raise RuntimeError(f"Unexpected Raman shape: {raman.shape}")
 
-    if not np.all(
-        np.isfinite(
-            bcars
-        )
-    ):
-        raise FloatingPointError(
-            "Non-finite CRIMSON BCARS."
-        )
+    if not np.all(np.isfinite(bcars)):
+        raise FloatingPointError("Non-finite CRIMSON BCARS.")
 
-    if not np.all(
-        np.isfinite(
-            raman
-        )
-    ):
-        raise FloatingPointError(
-            "Non-finite CRIMSON Raman."
-        )
+    if not np.all(np.isfinite(raman)):
+        raise FloatingPointError("Non-finite CRIMSON Raman.")
 
     # --------------------------------------------------------
     # Same frozen deterministic adapter as seed 42
@@ -332,18 +226,10 @@ def main():
 
     np.savez_compressed(
         output_path,
-
-        axis=fingerprint_axis.astype(
-            np.float32
-        ),
-
+        axis=fingerprint_axis.astype(np.float32),
         spectrum=adapted_bcars,
-
         raman_target=adapted_raman,
-
-        observation_mask=(
-            observation_mask
-        ),
+        observation_mask=(observation_mask),
     )
 
     generation_metadata = None
@@ -354,78 +240,29 @@ def main():
             "r",
             encoding="utf-8",
         ) as handle:
-            generation_metadata = (
-                json.load(
-                    handle
-                )
-            )
+            generation_metadata = json.load(handle)
 
     metadata = {
-        "protocol": (
-            "CARSBench_CRIMSON_"
-            "fingerprint_adapter_v1"
-        ),
-
+        "protocol": ("CARSBench_CRIMSON_" "fingerprint_adapter_v1"),
         "external_seed": seed,
-
-        "input_file": str(
-            input_path
-        ),
-
-        "input_sha256": (
-            sha256_file(
-                input_path
-            )
-        ),
-
-        "carsbench_spec_sha256": (
-            sha256_file(
-                SPEC_PATH
-            )
-        ),
-
-        "num_samples": int(
-            adapted_bcars.shape[0]
-        ),
-
-        "num_points": int(
-            adapted_bcars.shape[1]
-        ),
-
-        "fingerprint_min_cm1": float(
-            fingerprint_axis[0]
-        ),
-
-        "fingerprint_max_cm1": float(
-            fingerprint_axis[-1]
-        ),
-
+        "input_file": str(input_path),
+        "input_sha256": (sha256_file(input_path)),
+        "carsbench_spec_sha256": (sha256_file(SPEC_PATH)),
+        "num_samples": int(adapted_bcars.shape[0]),
+        "num_points": int(adapted_bcars.shape[1]),
+        "fingerprint_min_cm1": float(fingerprint_axis[0]),
+        "fingerprint_max_cm1": float(fingerprint_axis[-1]),
         "interpolation": (
-            "linear interpolation in "
-            "physical Raman-shift coordinates"
+            "linear interpolation in " "physical Raman-shift coordinates"
         ),
-
         "extrapolation": False,
-
         "amplitude_rescaling": False,
-
         "per_spectrum_normalization": False,
-
         "crimson_statistics_used_for_normalization": False,
-
         "crimson_targets_used_for_preprocessing": False,
-
-        "bcars_summary": summarize(
-            adapted_bcars
-        ),
-
-        "raman_summary": summarize(
-            adapted_raman
-        ),
-
-        "generation_metadata": (
-            generation_metadata
-        ),
+        "bcars_summary": summarize(adapted_bcars),
+        "raman_summary": summarize(adapted_raman),
+        "generation_metadata": (generation_metadata),
     }
 
     with output_metadata_path.open(
@@ -452,33 +289,19 @@ def main():
 
     print(
         "Finite BCARS:",
-        bool(
-            np.all(
-                np.isfinite(
-                    adapted_bcars
-                )
-            )
-        ),
+        bool(np.all(np.isfinite(adapted_bcars))),
     )
 
     print(
         "Finite Raman:",
-        bool(
-            np.all(
-                np.isfinite(
-                    adapted_raman
-                )
-            )
-        ),
+        bool(np.all(np.isfinite(adapted_raman))),
     )
 
     print()
     print("BCARS summary:")
     print(
         json.dumps(
-            summarize(
-                adapted_bcars
-            ),
+            summarize(adapted_bcars),
             indent=2,
         )
     )
@@ -487,21 +310,15 @@ def main():
     print("Raman summary:")
     print(
         json.dumps(
-            summarize(
-                adapted_raman
-            ),
+            summarize(adapted_raman),
             indent=2,
         )
     )
 
     print()
     print("Saved:")
-    print(
-        output_path
-    )
-    print(
-        output_metadata_path
-    )
+    print(output_path)
+    print(output_metadata_path)
 
 
 if __name__ == "__main__":

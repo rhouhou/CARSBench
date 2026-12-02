@@ -1,6 +1,5 @@
 from CARSBench.api import generate_dataset
 
-
 batch = generate_dataset(
     num_samples=5,
     domain_name="A_typical",

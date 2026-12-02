@@ -4,9 +4,10 @@ This is a CARSBench U-Net-like implementation, NOT a reproduction of
 published VECTOR weights or a claim to replicate VECTOR architecture.
 Input and output shape: [N, 1, 1024] in established normalized units.
 """
+
 import torch
-from torch import nn
 import torch.nn.functional as F
+from torch import nn
 
 
 class ConvBlock1D(nn.Module):
@@ -41,12 +42,12 @@ class CARSBenchUNet1D(nn.Module):
 
     def forward(self, x):
         if x.ndim != 3 or x.shape[1] != 1 or x.shape[2] != 1024:
-            raise ValueError('Expected input shape (batch, 1, 1024)')
+            raise ValueError("Expected input shape (batch, 1, 1024)")
         e1 = self.enc1(x)
         e2 = self.enc2(self.down1(e1))
         b = self.bottleneck(self.down2(e2))
-        up2 = F.interpolate(b, size=e2.shape[-1], mode='linear', align_corners=False)
+        up2 = F.interpolate(b, size=e2.shape[-1], mode="linear", align_corners=False)
         d2 = self.dec2(torch.cat([up2, e2], dim=1))
-        up1 = F.interpolate(d2, size=e1.shape[-1], mode='linear', align_corners=False)
+        up1 = F.interpolate(d2, size=e1.shape[-1], mode="linear", align_corners=False)
         d1 = self.dec1(torch.cat([up1, e1], dim=1))
         return self.project(d1)

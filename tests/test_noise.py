@@ -8,9 +8,7 @@ from CARSBench.instrument.noise import (
 
 
 def test_expected_photoelectrons():
-    signal = np.array(
-        [0.0, 0.5, 1.0, 2.0]
-    )
+    signal = np.array([0.0, 0.5, 1.0, 2.0])
 
     counts = expected_photoelectrons(
         signal,
@@ -24,18 +22,14 @@ def test_expected_photoelectrons():
 
 
 def test_negative_signal_does_not_produce_negative_counts():
-    signal = np.array(
-        [-1.0, 0.0, 1.0]
-    )
+    signal = np.array([-1.0, 0.0, 1.0])
 
     counts = expected_photoelectrons(
         signal,
         photoelectrons_per_intensity_unit=1000.0,
     )
 
-    assert np.all(
-        counts >= 0.0
-    )
+    assert np.all(counts >= 0.0)
 
 
 def test_zero_read_noise_preserves_signal():
@@ -63,9 +57,7 @@ def test_zero_read_noise_preserves_signal():
 def test_shot_noise_is_nonnegative():
     rng = np.random.default_rng(42)
 
-    signal = np.ones(
-        1000
-    )
+    signal = np.ones(1000)
 
     result = apply_shot_noise(
         signal,
@@ -73,17 +65,13 @@ def test_shot_noise_is_nonnegative():
         photoelectrons_per_intensity_unit=1000.0,
     )
 
-    assert np.all(
-        result >= 0.0
-    )
+    assert np.all(result >= 0.0)
 
 
 def test_shot_noise_preserves_mean_approximately():
     rng = np.random.default_rng(42)
 
-    signal = np.ones(
-        10000
-    )
+    signal = np.ones(10000)
 
     result = apply_shot_noise(
         signal,
@@ -91,7 +79,4 @@ def test_shot_noise_preserves_mean_approximately():
         photoelectrons_per_intensity_unit=1000.0,
     )
 
-    assert abs(
-        float(np.mean(result))
-        - 1.0
-    ) < 0.01
+    assert abs(float(np.mean(result)) - 1.0) < 0.01

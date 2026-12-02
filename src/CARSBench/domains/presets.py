@@ -6,7 +6,6 @@ from typing import Any, Mapping
 from .base import DomainConfig
 from .registry import DomainRegistry
 
-
 # ============================================================
 # Reusable frozen shift definitions
 # ============================================================
@@ -146,9 +145,7 @@ def _merge_overrides(
                     value,
                 )
             else:
-                result[key] = deepcopy(
-                    value
-                )
+                result[key] = deepcopy(value)
 
     return result
 
@@ -227,9 +224,7 @@ def make_domain_c_low_res() -> DomainConfig:
             "resolution_shift",
             "low_res",
         ),
-        overrides=_merge_overrides(
-            LOW_RES_SHIFT
-        ),
+        overrides=_merge_overrides(LOW_RES_SHIFT),
     )
 
 
@@ -251,9 +246,7 @@ def make_domain_d_high_noise() -> DomainConfig:
             "high_noise",
             "low_signal",
         ),
-        overrides=_merge_overrides(
-            HIGH_NOISE_SHIFT
-        ),
+        overrides=_merge_overrides(HIGH_NOISE_SHIFT),
     )
 
 
@@ -273,9 +266,7 @@ def make_domain_e_calibration_shift() -> DomainConfig:
         tags=_base_domain_tags(
             "calibration_shift",
         ),
-        overrides=_merge_overrides(
-            CALIBRATION_SHIFT
-        ),
+        overrides=_merge_overrides(CALIBRATION_SHIFT),
     )
 
 
@@ -297,9 +288,7 @@ def make_domain_f_window_shift() -> DomainConfig:
             "coverage_shift",
             "observation_shift",
         ),
-        overrides=_merge_overrides(
-            WINDOW_SHIFT
-        ),
+        overrides=_merge_overrides(WINDOW_SHIFT),
     )
 
 
@@ -319,9 +308,7 @@ def make_domain_g_system_response_shift() -> DomainConfig:
             "system_response_shift",
             "profile_shift",
         ),
-        overrides=_merge_overrides(
-            SYSTEM_RESPONSE_SHIFT
-        ),
+        overrides=_merge_overrides(SYSTEM_RESPONSE_SHIFT),
     )
 
 
@@ -342,9 +329,7 @@ def make_domain_h_biochemical_source() -> DomainConfig:
             "source",
             "known_chemistry",
         ),
-        overrides=_merge_overrides(
-            CHEMISTRY_SOURCE
-        ),
+        overrides=_merge_overrides(CHEMISTRY_SOURCE),
     )
 
 
@@ -366,9 +351,7 @@ def make_domain_i_biochemical_target() -> DomainConfig:
             "target",
             "held_out_component",
         ),
-        overrides=_merge_overrides(
-            CHEMISTRY_TARGET
-        ),
+        overrides=_merge_overrides(CHEMISTRY_TARGET),
     )
 
 
@@ -463,48 +446,26 @@ def make_domain_k_joint_ood() -> DomainConfig:
 def build_default_registry() -> DomainRegistry:
     registry = DomainRegistry()
 
-    registry.register(
-        make_domain_a_typical()
-    )
+    registry.register(make_domain_a_typical())
 
-    registry.register(
-        make_domain_b_high_res()
-    )
+    registry.register(make_domain_b_high_res())
 
-    registry.register(
-        make_domain_c_low_res()
-    )
+    registry.register(make_domain_c_low_res())
 
-    registry.register(
-        make_domain_d_high_noise()
-    )
+    registry.register(make_domain_d_high_noise())
 
-    registry.register(
-        make_domain_e_calibration_shift()
-    )
+    registry.register(make_domain_e_calibration_shift())
 
-    registry.register(
-        make_domain_f_window_shift()
-    )
+    registry.register(make_domain_f_window_shift())
 
-    registry.register(
-        make_domain_g_system_response_shift()
-    )
+    registry.register(make_domain_g_system_response_shift())
 
-    registry.register(
-        make_domain_h_biochemical_source()
-    )
+    registry.register(make_domain_h_biochemical_source())
 
-    registry.register(
-        make_domain_i_biochemical_target()
-    )
+    registry.register(make_domain_i_biochemical_target())
 
-    registry.register(
-        make_domain_j_compound_acquisition()
-    )
+    registry.register(make_domain_j_compound_acquisition())
 
-    registry.register(
-        make_domain_k_joint_ood()
-    )
+    registry.register(make_domain_k_joint_ood())
 
     return registry

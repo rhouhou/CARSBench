@@ -1,20 +1,13 @@
-
-import torch
 import pytest
+import torch
 
-from CARSBench.ml.cnn1d import (
-    CARSBenchCNN1D,
-    ResidualDilatedBlock
-)
+from CARSBench.ml.cnn1d import CARSBenchCNN1D, ResidualDilatedBlock
 
 
 @pytest.mark.parametrize("dilation", [1, 2, 4, 8])
 def test_residual_block_preserves_shape(dilation):
 
-    block = ResidualDilatedBlock(
-        channels=24,
-        dilation=dilation
-    )
+    block = ResidualDilatedBlock(channels=24, dilation=dilation)
 
     x = torch.randn(2, 24, 1024)
 
@@ -29,9 +22,7 @@ def test_model_parameter_count():
 
     model = CARSBenchCNN1D()
 
-    count = sum(
-        p.numel() for p in model.parameters()
-    )
+    count = sum(p.numel() for p in model.parameters())
 
     assert count == 23497
 
@@ -70,7 +61,4 @@ def test_output_activation():
 
     model = CARSBenchCNN1D()
 
-    assert isinstance(
-        model.output_activation,
-        torch.nn.Softplus
-    )
+    assert isinstance(model.output_activation, torch.nn.Softplus)

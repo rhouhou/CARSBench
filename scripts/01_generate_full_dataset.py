@@ -16,7 +16,6 @@ from CARSBench.datasets.simulate import SampleSimulator
 from CARSBench.datasets.writer import DatasetWriter
 from CARSBench.domains import DomainSampler, build_default_registry
 
-
 DEFAULT_DOMAINS = [
     "A_typical",
     "B_high_res",
@@ -71,17 +70,14 @@ def json_default(
         return value.tolist()
 
     raise TypeError(
-        f"Object of type {type(value).__name__} "
-        f"is not JSON serializable."
+        f"Object of type {type(value).__name__} " f"is not JSON serializable."
     )
 
 
 def metadata_to_dict(
     sample,
 ) -> dict[str, Any]:
-    return asdict(
-        sample.metadata
-    )
+    return asdict(sample.metadata)
 
 
 def append_metadata_jsonl(
@@ -98,9 +94,7 @@ def append_metadata_jsonl(
         encoding="utf-8",
     ) as handle:
         for sample in samples:
-            row = metadata_to_dict(
-                sample
-            )
+            row = metadata_to_dict(sample)
 
             handle.write(
                 json.dumps(
@@ -127,57 +121,34 @@ def write_generation_manifest(
     physical_axis_policy: str,
     observation_policy: str,
 ) -> None:
-    end_index_exclusive = (
-        start_index
-        + samples_per_domain
-    )
+    end_index_exclusive = start_index + samples_per_domain
 
     manifest = {
         "format": "CARSBench",
         "benchmark_version": "1.0.0",
         "domain_name": domain_name,
         "generator": "frequency",
-
         "num_samples": samples_per_domain,
-
         "start_index": start_index,
         "end_index_exclusive": end_index_exclusive,
-
         "chunk_size": chunk_size,
         "n_chunks": n_chunks,
-
         "include_latents": include_latents,
-
         "master_seed": master_seed,
         "domain_seed": domain_seed,
-
         "seed_policy": (
             "deterministic_seed_derived_from_"
             "master_seed_domain_name_sample_index_"
             "and_random_stream"
         ),
-
         "chunk_invariant_generation": True,
         "domain_order_invariant_generation": True,
-
-        "physical_axis_policy": (
-            physical_axis_policy
-        ),
-
-        "observation_policy": (
-            observation_policy
-        ),
-
-        "observation_representation": (
-            "canonical_grid_plus_binary_mask"
-        ),
-
+        "physical_axis_policy": (physical_axis_policy),
+        "observation_policy": (observation_policy),
+        "observation_representation": ("canonical_grid_plus_binary_mask"),
         "metadata_format": "jsonl",
         "metadata_streamed": True,
-
-        "memory_policy": (
-            "memory_scales_with_chunk_size_not_domain_size"
-        ),
+        "memory_policy": ("memory_scales_with_chunk_size_not_domain_size"),
     }
 
     path.parent.mkdir(
@@ -201,9 +172,7 @@ def write_generation_manifest(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description=(
-            "Generate CARSBench synthetic spectra."
-        )
+        description=("Generate CARSBench synthetic spectra.")
     )
 
     parser.add_argument(
@@ -223,8 +192,7 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=0,
         help=(
-            "Global benchmark sample index assigned to the first "
-            "generated sample."
+            "Global benchmark sample index assigned to the first " "generated sample."
         ),
     )
 
@@ -254,10 +222,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--overwrite",
         action="store_true",
-        help=(
-            "Delete existing selected domain output before "
-            "regeneration."
-        ),
+        help=("Delete existing selected domain output before " "regeneration."),
     )
 
     return parser.parse_args()
@@ -269,9 +234,7 @@ def prepare_domain_directory(
     overwrite: bool,
 ) -> None:
     if domain_root.exists():
-        has_contents = any(
-            domain_root.iterdir()
-        )
+        has_contents = any(domain_root.iterdir())
 
         if has_contents:
             if not overwrite:
@@ -281,9 +244,7 @@ def prepare_domain_directory(
                     f"Use --overwrite to regenerate this domain."
                 )
 
-            shutil.rmtree(
-                domain_root
-            )
+            shutil.rmtree(domain_root)
 
     domain_root.mkdir(
         parents=True,
@@ -295,23 +256,15 @@ def main() -> None:
     args = parse_args()
 
     if args.samples_per_domain <= 0:
-        raise ValueError(
-            "--samples-per-domain must be greater than zero."
-        )
+        raise ValueError("--samples-per-domain must be greater than zero.")
 
     if args.start_index < 0:
-        raise ValueError(
-            "--start-index must be greater than or equal to zero."
-        )
+        raise ValueError("--start-index must be greater than or equal to zero.")
 
     if args.chunk_size <= 0:
-        raise ValueError(
-            "--chunk-size must be greater than zero."
-        )
+        raise ValueError("--chunk-size must be greater than zero.")
 
-    output_root = Path(
-        args.output_root
-    )
+    output_root = Path(args.output_root)
 
     output_root.mkdir(
         parents=True,
@@ -331,9 +284,7 @@ def main() -> None:
 
     for domain_name in args.domains:
         print()
-        print(
-            f"=== Generating {domain_name} ==="
-        )
+        print(f"=== Generating {domain_name} ===")
 
         print(
             f"index range: "
@@ -341,23 +292,16 @@ def main() -> None:
             f"{args.start_index + args.samples_per_domain})"
         )
 
-        domain_cfg = registry.get(
-            domain_name
-        )
+        domain_cfg = registry.get(domain_name)
 
-        domain_root = (
-            output_root
-            / domain_name
-        )
+        domain_root = output_root / domain_name
 
         prepare_domain_directory(
             domain_root,
             overwrite=args.overwrite,
         )
 
-        writer = DatasetWriter(
-            domain_root
-        )
+        writer = DatasetWriter(domain_root)
 
         domain_seed = derive_seed(
             args.seed,
@@ -370,9 +314,7 @@ def main() -> None:
             seed=domain_seed,
         )
 
-        simulator = SampleSimulator(
-            seed=domain_seed
-        )
+        simulator = SampleSimulator(seed=domain_seed)
 
         # =====================================================
         # Fixed canonical physical axis
@@ -389,11 +331,9 @@ def main() -> None:
             seed=template_seed,
         )
 
-        template_axis = (
-            template_spec.resolved.get(
-                "axis",
-                {},
-            )
+        template_axis = template_spec.resolved.get(
+            "axis",
+            {},
         )
 
         required_axis_keys = {
@@ -402,12 +342,7 @@ def main() -> None:
             "num_points",
         }
 
-        missing_axis_keys = (
-            required_axis_keys
-            - set(
-                template_axis.keys()
-            )
-        )
+        missing_axis_keys = required_axis_keys - set(template_axis.keys())
 
         if missing_axis_keys:
             raise ValueError(
@@ -420,70 +355,38 @@ def main() -> None:
             "axis": template_axis,
         }
 
-        physical_axis_policy = (
-            "physical_spectral_axis_fixed_within_domain"
-        )
+        physical_axis_policy = "physical_spectral_axis_fixed_within_domain"
 
         if domain_name == "F_window_shift":
             observation_policy = (
-                "observation_window_varies_per_"
-                "sample_on_fixed_canonical_axis"
+                "observation_window_varies_per_" "sample_on_fixed_canonical_axis"
             )
         else:
-            observation_policy = (
-                "full_observation_on_fixed_canonical_axis"
-            )
+            observation_policy = "full_observation_on_fixed_canonical_axis"
 
-        n_total = (
-            args.samples_per_domain
-        )
+        n_total = args.samples_per_domain
 
-        chunk_size = (
-            args.chunk_size
-        )
+        chunk_size = args.chunk_size
 
-        n_chunks = (
-            n_total
-            + chunk_size
-            - 1
-        ) // chunk_size
+        n_chunks = (n_total + chunk_size - 1) // chunk_size
 
-        metadata_path = (
-            domain_root
-            / "metadata"
-            / "metadata.jsonl"
-        )
+        metadata_path = domain_root / "metadata" / "metadata.jsonl"
 
         # =====================================================
         # Generate chunks
         # =====================================================
 
-        for chunk_idx in range(
-            n_chunks
-        ):
-            local_start = (
-                chunk_idx
-                * chunk_size
-            )
+        for chunk_idx in range(n_chunks):
+            local_start = chunk_idx * chunk_size
 
             local_end = min(
-                (
-                    chunk_idx
-                    + 1
-                )
-                * chunk_size,
+                (chunk_idx + 1) * chunk_size,
                 n_total,
             )
 
-            global_start = (
-                args.start_index
-                + local_start
-            )
+            global_start = args.start_index + local_start
 
-            global_end = (
-                args.start_index
-                + local_end
-            )
+            global_end = args.start_index + local_end
 
             print(
                 f"  chunk "
@@ -498,10 +401,7 @@ def main() -> None:
                 local_start,
                 local_end,
             ):
-                sample_index = (
-                    args.start_index
-                    + local_index
-                )
+                sample_index = args.start_index + local_index
 
                 config_seed = derive_seed(
                     args.seed,
@@ -517,49 +417,29 @@ def main() -> None:
                     "simulation",
                 )
 
-                sample_domain_spec = (
-                    sampler.resolve_with_overrides(
-                        domain=domain_cfg,
-                        section_overrides=(
-                            section_overrides
-                        ),
-                        seed=config_seed,
-                    )
+                sample_domain_spec = sampler.resolve_with_overrides(
+                    domain=domain_cfg,
+                    section_overrides=(section_overrides),
+                    seed=config_seed,
                 )
 
-                sample_id = (
-                    f"{domain_name}_"
-                    f"{sample_index:06d}"
+                sample_id = f"{domain_name}_" f"{sample_index:06d}"
+
+                sample = simulator.simulate_sample(
+                    domain_spec=(sample_domain_spec),
+                    sample_id=sample_id,
+                    seed=simulation_seed,
+                    generator="frequency",
+                    include_latents=(args.include_latents),
                 )
 
-                sample = (
-                    simulator.simulate_sample(
-                        domain_spec=(
-                            sample_domain_spec
-                        ),
-                        sample_id=sample_id,
-                        seed=simulation_seed,
-                        generator="frequency",
-                        include_latents=(
-                            args.include_latents
-                        ),
-                    )
-                )
+                chunk_samples.append(sample)
 
-                chunk_samples.append(
-                    sample
-                )
-
-            batch = SampleBatch(
-                chunk_samples
-            )
+            batch = SampleBatch(chunk_samples)
 
             writer.write_batch_npz(
                 batch=batch,
-                filename=(
-                    f"batch_"
-                    f"{chunk_idx:03d}.npz"
-                ),
+                filename=(f"batch_" f"{chunk_idx:03d}.npz"),
                 relative_dir="batches",
                 compress=True,
             )
@@ -577,51 +457,20 @@ def main() -> None:
         # =====================================================
 
         write_generation_manifest(
-            domain_root
-            / "manifest.json",
-
+            domain_root / "manifest.json",
             domain_name=domain_name,
-
-            start_index=(
-                args.start_index
-            ),
-
-            samples_per_domain=(
-                n_total
-            ),
-
-            chunk_size=(
-                chunk_size
-            ),
-
-            n_chunks=(
-                n_chunks
-            ),
-
-            include_latents=bool(
-                args.include_latents
-            ),
-
-            master_seed=(
-                args.seed
-            ),
-
-            domain_seed=(
-                domain_seed
-            ),
-
-            physical_axis_policy=(
-                physical_axis_policy
-            ),
-
-            observation_policy=(
-                observation_policy
-            ),
+            start_index=(args.start_index),
+            samples_per_domain=(n_total),
+            chunk_size=(chunk_size),
+            n_chunks=(n_chunks),
+            include_latents=bool(args.include_latents),
+            master_seed=(args.seed),
+            domain_seed=(domain_seed),
+            physical_axis_policy=(physical_axis_policy),
+            observation_policy=(observation_policy),
         )
 
-        print(
-            f"Saved: {domain_root}"
-        )
+        print(f"Saved: {domain_root}")
 
 
 if __name__ == "__main__":

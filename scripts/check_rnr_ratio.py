@@ -4,7 +4,6 @@ import numpy as np
 
 from CARSBench.api import generate_dataset
 
-
 DOMAINS = [
     "A_typical",
     "B_high_res",
@@ -45,23 +44,11 @@ def main() -> None:
         targets = []
 
         for sample in batch.samples:
-            info = sample.metadata.parameters[
-                "resonant_info"
-            ]
+            info = sample.metadata.parameters["resonant_info"]
 
-            ratios.append(
-                float(
-                    info[
-                        "realized_rnr_ratio"
-                    ]
-                )
-            )
+            ratios.append(float(info["realized_rnr_ratio"]))
 
-            targets.append(
-                info.get(
-                    "target_rnr_ratio"
-                )
-            )
+            targets.append(info.get("target_rnr_ratio"))
 
         ratios = np.asarray(
             ratios,
@@ -85,9 +72,7 @@ def main() -> None:
 
         print(
             "Target R/NRB:",
-            summarize(
-                target_values
-            ),
+            summarize(target_values),
         )
 
 

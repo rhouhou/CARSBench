@@ -13,33 +13,19 @@ from CARSBench.domains import (
 def test_compound_domains_are_registered():
     registry = build_default_registry()
 
-    names = set(
-        registry.names()
-    )
+    names = set(registry.names())
 
-    assert (
-        "J_compound_acquisition"
-        in names
-    )
+    assert "J_compound_acquisition" in names
 
-    assert (
-        "K_joint_ood"
-        in names
-    )
+    assert "K_joint_ood" in names
 
 
 def test_j_combines_frozen_acquisition_shifts():
     registry = build_default_registry()
 
-    overrides = registry.get(
-        "J_compound_acquisition"
-    ).overrides
+    overrides = registry.get("J_compound_acquisition").overrides
 
-    psf = overrides[
-        "instrument"
-    ][
-        "psf_fwhm"
-    ]
+    psf = overrides["instrument"]["psf_fwhm"]
 
     assert psf == {
         "dist": "uniform",
@@ -47,20 +33,9 @@ def test_j_combines_frozen_acquisition_shifts():
         "high": 22.0,
     }
 
-    assert (
-        overrides[
-            "instrument"
-        ][
-            "envelope_family"
-        ]
-        == "poly"
-    )
+    assert overrides["instrument"]["envelope_family"] == "poly"
 
-    noise = overrides[
-        "noise"
-    ][
-        "photoelectrons_per_intensity_unit"
-    ]
+    noise = overrides["noise"]["photoelectrons_per_intensity_unit"]
 
     assert noise == {
         "dist": "log_uniform",
@@ -68,21 +43,15 @@ def test_j_combines_frozen_acquisition_shifts():
         "high": 700.0,
     }
 
-    calibration = overrides[
-        "calibration"
-    ]
+    calibration = overrides["calibration"]
 
-    assert calibration[
-        "shift_cm1"
-    ] == {
+    assert calibration["shift_cm1"] == {
         "dist": "uniform",
         "low": -3.0,
         "high": 3.0,
     }
 
-    assert calibration[
-        "warp_cm1"
-    ] == {
+    assert calibration["warp_cm1"] == {
         "dist": "uniform",
         "low": -4.0,
         "high": 4.0,
@@ -92,91 +61,48 @@ def test_j_combines_frozen_acquisition_shifts():
 def test_j_does_not_apply_window_shift():
     registry = build_default_registry()
 
-    overrides = registry.get(
-        "J_compound_acquisition"
-    ).overrides
+    overrides = registry.get("J_compound_acquisition").overrides
 
-    assert (
-        "observation"
-        not in overrides
-    )
+    assert "observation" not in overrides
 
 
 def test_j_does_not_override_chemistry():
     registry = build_default_registry()
 
-    overrides = registry.get(
-        "J_compound_acquisition"
-    ).overrides
+    overrides = registry.get("J_compound_acquisition").overrides
 
-    assert (
-        "resonant"
-        not in overrides
-    )
+    assert "resonant" not in overrides
 
 
 def test_k_contains_same_acquisition_shift_as_j():
     registry = build_default_registry()
 
-    j = registry.get(
-        "J_compound_acquisition"
-    ).overrides
+    j = registry.get("J_compound_acquisition").overrides
 
-    k = registry.get(
-        "K_joint_ood"
-    ).overrides
+    k = registry.get("K_joint_ood").overrides
 
-    assert (
-        j["instrument"]
-        == k["instrument"]
-    )
+    assert j["instrument"] == k["instrument"]
 
-    assert (
-        j["noise"]
-        == k["noise"]
-    )
+    assert j["noise"] == k["noise"]
 
-    assert (
-        j["calibration"]
-        == k["calibration"]
-    )
+    assert j["calibration"] == k["calibration"]
 
 
 def test_k_requires_held_out_glycogen():
     registry = build_default_registry()
 
-    resonant = registry.get(
-        "K_joint_ood"
-    ).overrides[
-        "resonant"
-    ]
+    resonant = registry.get("K_joint_ood").overrides["resonant"]
 
-    assert (
-        resonant[
-            "required_components"
-        ]
-        == [
-            "glycogen"
-        ]
-    )
+    assert resonant["required_components"] == ["glycogen"]
 
-    assert set(
-        resonant[
-            "allowed_components"
-        ]
-    ) == {
+    assert set(resonant["allowed_components"]) == {
         "lipid",
         "protein",
         "nucleic_acid",
         "glycogen",
     }
 
-    assert (
-        resonant[
-            "min_component_weight"
-        ]
-        == 0.10
-    )
+    assert resonant["min_component_weight"] == 0.10
 
 
 def test_j_resolved_parameter_ranges():
@@ -188,18 +114,14 @@ def test_j_resolved_parameter_ranges():
     """
     registry = build_default_registry()
 
-    domain = registry.get(
-        "J_compound_acquisition"
-    )
+    domain = registry.get("J_compound_acquisition")
 
     sampler = DomainSampler(
         base_defaults=get_base_defaults(),
         seed=42,
     )
 
-    for seed in range(
-        100
-    ):
+    for seed in range(100):
         spec = sampler.resolve(
             domain=domain,
             seed=seed,
@@ -207,56 +129,21 @@ def test_j_resolved_parameter_ranges():
 
         resolved = spec.resolved
 
-        instrument = resolved[
-            "instrument"
-        ]
+        instrument = resolved["instrument"]
 
-        noise = resolved[
-            "noise"
-        ]
+        noise = resolved["noise"]
 
-        calibration = resolved[
-            "calibration"
-        ]
+        calibration = resolved["calibration"]
 
-        assert (
-            16.0
-            <= instrument[
-                "psf_fwhm"
-            ]
-            <= 22.0
-        )
+        assert 16.0 <= instrument["psf_fwhm"] <= 22.0
 
-        assert (
-            instrument[
-                "envelope_family"
-            ]
-            == "poly"
-        )
+        assert instrument["envelope_family"] == "poly"
 
-        assert (
-            150.0
-            <= noise[
-                "photoelectrons_per_intensity_unit"
-            ]
-            <= 700.0
-        )
+        assert 150.0 <= noise["photoelectrons_per_intensity_unit"] <= 700.0
 
-        assert (
-            -3.0
-            <= calibration[
-                "shift_cm1"
-            ]
-            <= 3.0
-        )
+        assert -3.0 <= calibration["shift_cm1"] <= 3.0
 
-        assert (
-            -4.0
-            <= calibration[
-                "warp_cm1"
-            ]
-            <= 4.0
-        )
+        assert -4.0 <= calibration["warp_cm1"] <= 4.0
 
 
 def test_k_resolved_parameter_ranges():
@@ -265,18 +152,14 @@ def test_k_resolved_parameter_ranges():
     """
     registry = build_default_registry()
 
-    domain = registry.get(
-        "K_joint_ood"
-    )
+    domain = registry.get("K_joint_ood")
 
     sampler = DomainSampler(
         base_defaults=get_base_defaults(),
         seed=42,
     )
 
-    for seed in range(
-        100
-    ):
+    for seed in range(100):
         spec = sampler.resolve(
             domain=domain,
             seed=seed,
@@ -284,54 +167,15 @@ def test_k_resolved_parameter_ranges():
 
         resolved = spec.resolved
 
-        assert (
-            16.0
-            <= resolved[
-                "instrument"
-            ][
-                "psf_fwhm"
-            ]
-            <= 22.0
-        )
+        assert 16.0 <= resolved["instrument"]["psf_fwhm"] <= 22.0
 
-        assert (
-            resolved[
-                "instrument"
-            ][
-                "envelope_family"
-            ]
-            == "poly"
-        )
+        assert resolved["instrument"]["envelope_family"] == "poly"
 
-        assert (
-            150.0
-            <= resolved[
-                "noise"
-            ][
-                "photoelectrons_per_intensity_unit"
-            ]
-            <= 700.0
-        )
+        assert 150.0 <= resolved["noise"]["photoelectrons_per_intensity_unit"] <= 700.0
 
-        assert (
-            -3.0
-            <= resolved[
-                "calibration"
-            ][
-                "shift_cm1"
-            ]
-            <= 3.0
-        )
+        assert -3.0 <= resolved["calibration"]["shift_cm1"] <= 3.0
 
-        assert (
-            -4.0
-            <= resolved[
-                "calibration"
-            ][
-                "warp_cm1"
-            ]
-            <= 4.0
-        )
+        assert -4.0 <= resolved["calibration"]["warp_cm1"] <= 4.0
 
 
 def test_j_has_full_observation():
@@ -346,9 +190,7 @@ def test_j_has_full_observation():
     )
 
     for sample in batch.samples:
-        assert np.all(
-            sample.observation_mask
-        )
+        assert np.all(sample.observation_mask)
 
 
 def test_k_realized_chemistry_and_full_observation():
@@ -359,41 +201,25 @@ def test_k_realized_chemistry_and_full_observation():
     )
 
     for sample in batch.samples:
-        info = sample.metadata.parameters[
-            "resonant_info"
-        ]
+        info = sample.metadata.parameters["resonant_info"]
 
-        components = info[
-            "selected_components"
-        ]
+        components = info["selected_components"]
 
         weights = np.asarray(
-            info[
-                "mixture_weights"
-            ],
+            info["mixture_weights"],
             dtype=np.float64,
         )
 
-        assert (
-            "glycogen"
-            in components
-        )
+        assert "glycogen" in components
 
-        assert np.all(
-            weights
-            >= 0.10
-        )
+        assert np.all(weights >= 0.10)
 
         assert np.isclose(
-            np.sum(
-                weights
-            ),
+            np.sum(weights),
             1.0,
         )
 
-        assert np.all(
-            sample.observation_mask
-        )
+        assert np.all(sample.observation_mask)
 
 
 def test_j_and_k_realized_rnr_matches_target():
@@ -408,21 +234,11 @@ def test_j_and_k_realized_rnr_matches_target():
         )
 
         for sample in batch.samples:
-            info = sample.metadata.parameters[
-                "resonant_info"
-            ]
+            info = sample.metadata.parameters["resonant_info"]
 
-            target = float(
-                info[
-                    "target_rnr_ratio"
-                ]
-            )
+            target = float(info["target_rnr_ratio"])
 
-            realized = float(
-                info[
-                    "realized_rnr_ratio"
-                ]
-            )
+            realized = float(info["realized_rnr_ratio"])
 
             assert np.isclose(
                 realized,

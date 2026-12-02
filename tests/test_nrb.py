@@ -11,18 +11,14 @@ def test_nrb_is_complex_array_with_zero_imaginary_part():
         1024,
     )
 
-    rng = np.random.default_rng(
-        42
-    )
+    rng = np.random.default_rng(42)
 
     chi_nr = generate_nrb(
         axis,
         rng,
     )
 
-    assert np.iscomplexobj(
-        chi_nr
-    )
+    assert np.iscomplexobj(chi_nr)
 
     np.testing.assert_allclose(
         np.imag(chi_nr),
@@ -37,9 +33,7 @@ def test_nrb_is_frequency_independent():
         1024,
     )
 
-    rng = np.random.default_rng(
-        42
-    )
+    rng = np.random.default_rng(42)
 
     chi_nr = generate_nrb(
         axis,
@@ -59,9 +53,7 @@ def test_default_nrb_amplitude_is_one():
         1024,
     )
 
-    rng = np.random.default_rng(
-        42
-    )
+    rng = np.random.default_rng(42)
 
     chi_nr = generate_nrb(
         axis,
@@ -81,9 +73,7 @@ def test_configured_nrb_amplitude():
         1024,
     )
 
-    rng = np.random.default_rng(
-        42
-    )
+    rng = np.random.default_rng(42)
 
     chi_nr = generate_nrb(
         axis,
@@ -106,13 +96,9 @@ def test_nonpositive_nrb_amplitude_raises():
         1024,
     )
 
-    rng = np.random.default_rng(
-        42
-    )
+    rng = np.random.default_rng(42)
 
-    with pytest.raises(
-        ValueError
-    ):
+    with pytest.raises(ValueError):
         generate_nrb(
             axis,
             rng,

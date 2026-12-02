@@ -3,10 +3,9 @@ from __future__ import annotations
 import copy
 from typing import Any, Mapping
 
-from .defaults import get_base_defaults
-
-
 from CARSBench.utils.mappings import merge_nested_dicts
+
+from .defaults import get_base_defaults
 
 
 def resolve_config(

@@ -5,10 +5,7 @@ from CARSBench.ml.bilstm1d import CARSBenchBiLSTM
 from CARSBench.ml.unet1d import CARSBenchUNet1D
 
 
-@pytest.mark.parametrize(
-    "model_class",
-    [CARSBenchBiLSTM, CARSBenchUNet1D]
-)
+@pytest.mark.parametrize("model_class", [CARSBenchBiLSTM, CARSBenchUNet1D])
 def test_model_forward_shape_and_finiteness(model_class):
 
     torch.manual_seed(11)
@@ -23,10 +20,7 @@ def test_model_forward_shape_and_finiteness(model_class):
     assert torch.isfinite(y).all()
 
 
-@pytest.mark.parametrize(
-    "model_class",
-    [CARSBenchBiLSTM, CARSBenchUNet1D]
-)
+@pytest.mark.parametrize("model_class", [CARSBenchBiLSTM, CARSBenchUNet1D])
 def test_model_repeated_inference(model_class):
 
     torch.manual_seed(22)
@@ -41,10 +35,7 @@ def test_model_repeated_inference(model_class):
     torch.testing.assert_close(y1, y2)
 
 
-@pytest.mark.parametrize(
-    "model_class",
-    [CARSBenchBiLSTM, CARSBenchUNet1D]
-)
+@pytest.mark.parametrize("model_class", [CARSBenchBiLSTM, CARSBenchUNet1D])
 def test_model_state_dict_roundtrip(model_class):
 
     torch.manual_seed(33)
@@ -52,10 +43,7 @@ def test_model_state_dict_roundtrip(model_class):
     model = model_class().cpu().eval()
     restored = model_class().cpu().eval()
 
-    restored.load_state_dict(
-        model.state_dict(),
-        strict=True
-    )
+    restored.load_state_dict(model.state_dict(), strict=True)
 
     x = torch.randn(1, 1, 1024)
 

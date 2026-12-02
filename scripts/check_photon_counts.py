@@ -4,7 +4,6 @@ import numpy as np
 
 from CARSBench.api import generate_dataset
 
-
 DOMAINS = [
     "A_typical",
     "D_high_noise",
@@ -29,45 +28,19 @@ for domain_name in DOMAINS:
     read_noises = []
 
     for sample in batch.samples:
-        info = sample.metadata.parameters[
-            "noise_info"
-        ]
+        info = sample.metadata.parameters["noise_info"]
 
-        medians.append(
-            info[
-                "expected_photoelectrons_median"
-            ]
-        )
+        medians.append(info["expected_photoelectrons_median"])
 
-        means.append(
-            info[
-                "expected_photoelectrons_mean"
-            ]
-        )
+        means.append(info["expected_photoelectrons_mean"])
 
-        p95s.append(
-            info[
-                "expected_photoelectrons_p95"
-            ]
-        )
+        p95s.append(info["expected_photoelectrons_p95"])
 
-        maxima.append(
-            info[
-                "expected_photoelectrons_max"
-            ]
-        )
+        maxima.append(info["expected_photoelectrons_max"])
 
-        scales.append(
-            info[
-                "photoelectrons_per_intensity_unit"
-            ]
-        )
+        scales.append(info["photoelectrons_per_intensity_unit"])
 
-        read_noises.append(
-            info[
-                "read_noise_electrons"
-            ]
-        )
+        read_noises.append(info["read_noise_electrons"])
 
     medians = np.asarray(medians)
     means = np.asarray(means)
